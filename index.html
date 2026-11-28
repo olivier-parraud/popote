@@ -618,6 +618,10 @@ html[data-theme="dark"] .ringcard{background:var(--surface2)}
   .rgrid{grid-template-columns:repeat(4,minmax(0,1fr))}
   .favs{margin:0;padding:2px 0 6px}
 }
+.btn.danger{background:var(--warn-tint);color:var(--warn-text)}
+.linkb{align-self:center;display:inline-flex;align-items:center;gap:8px;padding:12px 16px;border-radius:999px;font-weight:600;font-size:14.5px;color:var(--muted)}
+.linkb svg{width:17px;height:17px}
+@media (hover:hover){.linkb:hover{color:var(--warn-text);background:var(--warn-tint)}}
 /* Nouvelle semaine : assistant */
 .full.wiz .fhead{grid-template-columns:44px minmax(0,1fr) 44px}
 .wz-dots{display:flex;gap:6px;justify-content:center}
@@ -684,6 +688,35 @@ html[data-theme="dark"] .kpi.dark{background:var(--surface2)}
 .dl-col .items:focus-visible{outline:2px solid var(--green);outline-offset:2px}
 .dl-col .item:has(.rmb){gap:6px 10px;padding-left:12px}
 .dl-pantry{max-width:760px}
+.smap{flex:1 1 0;min-height:320px;display:flex;gap:20px;align-items:stretch}
+.smap .map{flex:1 1 560px;min-width:0;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;background:var(--surface);border-radius:28px;padding:18px;display:flex;flex-direction:column;gap:12px}
+.smap .mlab{font-size:12.5px;font-weight:700;color:var(--muted)}
+.smap .mgrid{flex:1 0 auto;display:flex;flex-wrap:wrap;align-content:stretch;gap:12px;min-height:0}
+.smap .mgrid .mapb{min-height:92px}
+.mapb{border-radius:20px;padding:14px 16px 12px;display:flex;flex-direction:column;justify-content:space-between;gap:8px;text-align:left;background:var(--card);box-shadow:0 2px 0 rgba(26,26,24,.07);position:relative;min-width:0;transition:transform .18s var(--ease),box-shadow .2s}
+.mapb.t-fl{background:var(--green-tint2)} .mapb.t-vi,.mapb.t-po{background:var(--caramel-tint)} .mapb.t-cr,.mapb.t-sg{background:var(--sky-tint)} .mapb.t-ep,.mapb.t-su,.mapb.t-bo,.mapb.t-pl{background:var(--saffron-tint)}
+@media (hover:hover){.mapb:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(26,26,24,.10)}}
+.mapb.sel{box-shadow:inset 0 0 0 2.5px var(--ink)}
+.mapb .n{display:flex;flex-direction:column;gap:2px;min-width:0}
+.mapb .n b{font-family:var(--f-head);font-weight:800;font-size:18px;line-height:1.1}
+.mapb .n small{font-size:12.5px;color:var(--ink2)}
+.mapb .f{display:flex;justify-content:space-between;align-items:flex-end;gap:6px}
+.mapb .p{font-family:var(--f-head);font-weight:800;font-size:22px}
+.mapb .pill{font-size:12px;font-weight:700;background:var(--ink);color:var(--bg);padding:4px 10px;border-radius:999px;display:inline-flex;align-items:center}
+.mapb .pill.ok{background:var(--green);color:#fff;padding:4px 6px} .mapb .pill svg{width:14px;height:14px}
+.mapb .mbar{position:absolute;left:16px;right:16px;bottom:6px;height:3px;border-radius:99px;background:rgba(26,26,24,.08);overflow:hidden}
+.mapb .mbar i{display:block;height:100%;background:var(--green);transition:width .5s var(--ease)}
+.mapb.ok{opacity:.72}
+.smap .mfoot{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;font-weight:600;color:var(--muted)}
+.smap .cash{background:#1A1A18;color:#fff;border-radius:12px;padding:10px 26px;font-weight:700}
+.mside{flex:0 1 440px;min-width:340px;border-radius:28px;padding:8px;display:flex;flex-direction:column;gap:8px;background:var(--surface);min-height:0}
+.mside.t-fl{background:var(--green-tint2)} .mside.t-vi,.mside.t-po{background:var(--caramel-tint)} .mside.t-cr,.mside.t-sg{background:var(--sky-tint)} .mside.t-ep,.mside.t-su,.mside.t-bo,.mside.t-pl{background:var(--saffron-tint)}
+.mside .ah{display:flex;align-items:center;gap:10px;padding:10px 8px 4px 12px}
+.mside .ah .h2{flex:1;min-width:0}
+.mside .ah .rmb{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:var(--ink2)}
+.mside .ah .rmb svg{width:15px;height:15px}
+.mside .items{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;background:var(--card);border-radius:20px;scrollbar-width:thin}
+.mside .btn{flex:none;height:48px;font-size:14.5px}
 @media (max-width:359px){
   :root{--gut:16px}
   .seg.sm button{font-size:12.5px}
@@ -5708,7 +5741,7 @@ function generateWeek(keepIds){
     S.week.minCost = Math.min(res.cost, r2.cost);
     if (r2.cost < res.cost - 0.5) S.week.slots = slots.map((s,i) => ({d:s.d, m:s.m, id:RX[r2.ids[i]].id}));
   }
-  S.checked = {};
+  S.checked = {}; S.weekCleared = false;
   save();
   return true;
 }
@@ -6158,7 +6191,7 @@ function fillBatchWeek(set, counts, slots, opt){
     slots:slots.map(s => ({d:s.d, m:s.m, id: s.m === "P" ? (keepP[s.d] || (pList.length ? pList[(pb++) % pList.length].id : "porridge-banane")) : assign[a++]}))};
   const tot = weekTotal(); if (tot > S.budget + 0.01) S.week.minCost = tot;
   if (keepRm) S.week.removed = keepRm;
-  if (!opt.keepProgress){ S.checked = {}; S.batchDone = {}; }
+  if (!opt.keepProgress){ S.checked = {}; S.batchDone = {}; } S.weekCleared = false;
   save();
 }
 function batchDishes(){
@@ -7255,7 +7288,7 @@ function emptyWeek(){
 /* ═════════ Semaine ═════════ */
 function viewWeek(){
   const w = S.week;
-  let h = '<header class="vh st"' + st(0) + '><div class="t"><span class="sub">' + (w ? esc(fmtDM(dayDate(w.start,0))) + " → " + esc(fmtDM(dayDate(w.start, w.days-1))) + " · " : "") + esc(store().n) + '</span><h1 class="h1">Ta semaine</h1></div><button class="iconb press" data-act="newweek-ask" aria-label="Refaire une semaine">' + IC.refresh + "</button></header>";
+  let h = '<header class="vh st"' + st(0) + '><div class="t"><span class="sub">' + (w ? esc(fmtDM(dayDate(w.start,0))) + " → " + esc(fmtDM(dayDate(w.start, w.days-1))) + " · " : "") + esc(store().n) + '</span><h1 class="h1">Ta semaine</h1></div><div style="display:flex;gap:8px">' + (w ? '<button class="iconb press" data-act="delweek-ask" aria-label="Supprimer la semaine">' + IC.trash + "</button>" : "") + '<button class="iconb press" data-act="newweek-ask" aria-label="Refaire une semaine">' + IC.refresh + "</button></div></header>";
   h += '<div class="st"' + st(1) + ">" + seg("wmode", [["classic","Classique"],["batch","Batch cooking"]], w && w.batch ? "batch" : "classic") + "</div>";
   if (!w) return h + emptyWeek();
   const total = weekTotal(), over = total > S.budget + 0.01;
@@ -7281,7 +7314,7 @@ function viewWeek(){
     }
     h += "</div></section>";
   }
-  return h + "</div>";
+  return h + '</div><button class="linkb st" data-act="delweek-ask"' + st(k++) + ">" + IC.trash + "Supprimer cette semaine</button>";
 }
 function batchTop(i){
   const bd = S.batchDays || 5, dishes = batchPlan(), n = S.week.slots.filter(s => s.m !== "P").length;
@@ -7380,6 +7413,33 @@ function pantryHTML(staples, covered){
   for (const it of covered) h += '<div class="item pantry">' + box(true) + '<span style="min-width:0;display:flex;flex-direction:column;gap:1px"><span class="nm">' + esc(it.g.n) + '</span><span class="q">' + qtyLabel(it.k, it.need) + ' pris dans ton stock</span></span><span class="state ok">Au placard</span></div>';
   return h + "</div></div>";
 }
+/* Plan du magasin : un bloc par rayon, la liste du rayon choisi à droite */
+function mapAisles(toBuy){ return AISLE_ORDER.map(a => ({a, items:toBuy.filter(it => it.g.r === a)})).filter(x => x.items.length); }
+function mapBlock(x, sel){
+  const n = x.items.length, d = x.items.filter(it => S.checked[it.k]).length, span = n >= 7 ? 3 : n >= 3 ? 2 : 1;
+  return '<button class="mapb t-' + x.a + (sel ? " sel" : "") + (d === n ? " ok" : "") + '" data-act="mapgo" data-a="' + x.a + '" data-a2="' + x.a + '" style="flex:' + span + ' 1 ' + (150 * span) + 'px" aria-pressed="' + sel + '">' +
+    '<span class="n"><b>' + RAYONS[x.a].n + '</b><small><span class="mc">' + d + "</span> sur " + n + " dans le chariot</small></span>" +
+    '<span class="f"><span class="p tnum">' + eur(x.items.reduce((s, it) => s + it.cost, 0)) + '</span>' + (sel ? '<span class="pill">Ouvert</span>' : d === n ? '<span class="pill ok">' + IC.check + "</span>" : "") + '</span><span class="mbar"><i style="width:' + (d / n * 100) + '%"></i></span></button>';
+}
+function storeMapHTML(toBuy){
+  const A = mapAisles(toBuy);
+  if (!A.length) return '<div class="empty st"' + st(3) + ">" + mascot("art") + "<p>Tout est déjà au placard pour cette semaine.</p></div>";
+  if (!A.some(x => x.a === UI.mapA)) UI.mapA = (A.find(x => x.items.some(it => !S.checked[it.k])) || A[0]).a;
+  const cur = A.find(x => x.a === UI.mapA), ci = A.indexOf(cur), nx = A[(ci + 1) % A.length];
+  let h = '<div class="smap st"' + st(3) + '><div class="map"><span class="mlab">Plan du magasin · clique un rayon</span><div class="mgrid">' + A.map(x => mapBlock(x, x === cur)).join("") + '</div><div class="mfoot"><span>Entrée →</span><span class="cash">Caisses</span></div></div>';
+  h += '<aside class="mside t-' + cur.a + '"><div class="ah"><h2 class="h2">' + RAYONS[cur.a].n + '</h2><span class="tnum" style="font-weight:700">' + eur(cur.items.reduce((s, it) => s + it.cost, 0)) + '</span><button class="rmb press" data-act="lremoveaisle" data-a="' + cur.a + '" aria-label="Retirer tout le rayon ' + esc(RAYONS[cur.a].n) + '">' + IC.close + '</button></div>' +
+    '<div class="items" tabindex="0" aria-label="' + esc(RAYONS[cur.a].n) + '">' + cur.items.map(itemHTML).join("") + "</div>" +
+    (A.length > 1 ? '<button class="btn dark block press" data-act="mapgo" data-a="' + nx.a + '">Rayon suivant : ' + RAYONS[nx.a].n + " →</button>" : "") + "</aside></div>";
+  return h;
+}
+function mapRefresh(){
+  for (const b of $$(".mapb[data-a2]")){
+    const a = b.dataset.a2, rows = $$('.mside.t-' + a + ' .item'), its = listData().toBuy.filter(it => it.g.r === a), d = its.filter(it => S.checked[it.k]).length;
+    const mc = b.querySelector(".mc"); if (mc) mc.textContent = d;
+    const i = b.querySelector(".mbar i"); if (i) i.style.width = (its.length ? d / its.length * 100 : 0) + "%";
+    b.classList.toggle("ok", its.length > 0 && d === its.length);
+  }
+}
 function viewListDesk(){
   const s = store(), {recipes, toBuy, covered, staples, total} = listData();
   const nDone = toBuy.filter(it => S.checked[it.k]).length, over = total > S.budget + 0.01;
@@ -7394,20 +7454,14 @@ function viewListDesk(){
     '<div class="kpi"><span class="lab">Affichage</span>' + seg("lmode", [["aisle","Par rayon"],["dish","Par plat"],["pantry","Placard"]], UI.listMode, "sm") + "</div></section>";
   if (S.week.done) h += '<div class="hint st" style="background:var(--green-tint);color:var(--green-ink)"' + st(2) + ">" + IC.check + "<span>Courses faites. Le reste des paquets est rangé dans ton placard pour la semaine prochaine.</span></div>";
   if (UI.listMode === "pantry") return h + '<section class="sec st dl-pantry"' + st(3) + ">" + pantryHTML(staples, covered) + "</section>";
+  if (UI.listMode === "aisle") return h + storeMapHTML(toBuy);
   const cols = [];
-  if (UI.listMode === "aisle"){
-    for (const a of AISLE_ORDER){
-      const list = toBuy.filter(it => it.g.r === a); if (!list.length) continue;
-      cols.push('<section class="aisle dl-col t-' + a + '"><div class="ah"><span class="dl-t"><span class="h3">' + RAYONS[a].n + '</span><span class="dl-s">' + list.length + " article" + (list.length > 1 ? "s" : "") + " · " + eur(list.reduce((s,it) => s + it.cost, 0)) + '</span></span><button class="rmb press" data-act="lremoveaisle" data-a="' + a + '" aria-label="Retirer tout le rayon ' + esc(RAYONS[a].n) + '">' + IC.close + '</button></div><div class="items" tabindex="0" aria-label="' + esc(RAYONS[a].n) + '">' + list.map(itemHTML).join("") + "</div></section>");
-    }
-  } else {
-    const seen = new Set();
-    for (const r of recipes){
-      if (seen.has(r.id)) continue; seen.add(r.id);
-      const n = recipes.filter(x => x.id === r.id).length, mine = toBuy.filter(it => r.i.some(([kk]) => kk === it.k));
-      if (!mine.length) continue;
-      cols.push('<section class="aisle dl-col"><div class="ah"><span class="dl-t"><span class="h3">' + esc(r.n) + '</span><span class="dl-s">' + mine.length + " article" + (mine.length > 1 ? "s" : "") + (n > 1 ? " · " + n + " repas" : "") + '</span></span></div><div class="items" tabindex="0" aria-label="' + esc(r.n) + '">' + mine.map(itemHTML).join("") + "</div></section>");
-    }
+  const seen = new Set();
+  for (const r of recipes){
+    if (seen.has(r.id)) continue; seen.add(r.id);
+    const n = recipes.filter(x => x.id === r.id).length, mine = toBuy.filter(it => r.i.some(([kk]) => kk === it.k));
+    if (!mine.length) continue;
+    cols.push('<section class="aisle dl-col"><div class="ah"><span class="dl-t"><span class="h3">' + esc(r.n) + '</span><span class="dl-s">' + mine.length + " article" + (mine.length > 1 ? "s" : "") + (n > 1 ? " · " + n + " repas" : "") + '</span></span></div><div class="items" tabindex="0" aria-label="' + esc(r.n) + '">' + mine.map(itemHTML).join("") + "</div></section>");
   }
   if (!cols.length) return h + '<div class="empty st"' + st(3) + ">" + mascot("art") + "<p>Tout est déjà au placard pour cette semaine.</p></div>";
   return h + '<div class="dl-cols st"' + st(3) + ">" + cols.join("") + "</div>";
@@ -8416,6 +8470,7 @@ function cartSummary(){
   if (bar) bar.style.width = (d.toBuy.length ? nDone/d.toBuy.length*100 : 0) + "%";
   if (c) c.textContent = nDone + " sur " + d.toBuy.length + " dans le chariot · " + d.recipes.length + " repas";
   const cn = $("#cartN"); if (cn) cn.textContent = nDone;
+  if ($(".smap")) mapRefresh();
   UI.badge = d.toBuy.length - nDone;
   const b = $('#tabbar .tab[data-tab="list"] .badge');
   if (b){ if (UI.badge){ b.textContent = UI.badge; b.classList.remove("bump"); void b.offsetWidth; b.classList.add("bump"); } else b.remove(); }
@@ -8456,6 +8511,9 @@ const A = {
   /* Semaine */
   "newweek-ask": () => openWizard(),
   "newweek-go": () => openWizard(),
+  "delweek-ask": () => openConfirm("Supprimer cette semaine ?", "Les repas et la liste de courses de cette semaine seront effacés. Ton placard, tes favoris et tes réglages ne changent pas.",
+    '<button class="btn block danger" data-act="delweek-go">' + IC.trash + 'Supprimer la semaine</button><button class="btn block" data-act="close">Annuler</button>'),
+  "delweek-go": () => { closeSheet(); S.week = null; S.checked = {}; S.batchDone = {}; S.weekCleared = true; save(); UI.lastTotal = null; UI.enter = true; UI.tab = "today"; render(); SC().scrollTop = 0; toast("Semaine supprimée", IC.trash); buzz([8, 40, 8]); },
   wzback: () => { if (WZ.step) { WZ.step--; wizRender(); } else closeFull(); },
   wznext: () => { const c = wizCounts(); if (WZ.step === 1 && !(c.nm && c.nd)) return; WZ.step = Math.min(2, WZ.step + 1); buzz(5); wizRender(); },
   wzpeople: el => { WZ.d.people = +el.dataset.k; buzz(5); el.parentNode.querySelectorAll("button").forEach(b => b.setAttribute("aria-checked", b === el)); },
@@ -8545,6 +8603,7 @@ const A = {
   reroll: () => { UI.tonightSeed++; buzz(8); refreshSheet(() => openTonight(true)); },
 
   /* Courses */
+  mapgo: el => { const a = el.dataset.a; if (a === UI.mapA) return; UI.mapA = a; buzz(5); keepY(render); const it = $(".mside .items"); if (it) it.scrollTop = 0; },
   lmode: el => { if (el.dataset.k === UI.listMode) return; segPick(el); UI.listMode = el.dataset.k; buzz(5); setTimeout(() => keepY(render), reduced() ? 0 : 200); },
   check: el => {
     const k = el.dataset.k, row = el.closest(".item"), on = !S.checked[k];
@@ -8751,7 +8810,7 @@ document.addEventListener("change", e => {
 function start(){
   rebuild(); shell(); applyTheme();
   S.launches = (S.launches || 0) + 1; save();
-  if (S.onboarded && !S.week) generateWeek();
+  if (S.onboarded && !S.week && !S.weekCleared) generateWeek();
   render(); timerLoop();
   showSplash(() => { if (!S.onboarded) showOnboarding(); });
 }
