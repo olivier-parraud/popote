@@ -118,7 +118,7 @@ function optimize(o){
   const n = slots.length, costOnly = !!o.costOnly;
   const pref = new Float64Array(RX.length);
   for (let k=0;k<RX.length;k++) pref[k] = Math.random();
-  const recent = o.recent || {}, favs = new Set(o.favs || []);
+  const recent = o.recent || {}, recentN = o.recentN || {}, favs = new Set(o.favs || []);
   const mains = []; slots.forEach((s,i) => { if (s.m !== "P") mains.push(i); });
   const nMain = mains.length;
   const cKeys = Object.keys(CUISINES);
@@ -126,7 +126,7 @@ function optimize(o){
   const cnt = new Map();
   function energy(ids){
     const C = totalFor(ids, people, true);
-    let E = costOnly ? C : 0.3*C;
+    let E = costOnly ? C : 0.06*C;
     if (!costOnly && C > budget) E += 8*(C - budget) + 5;
     cnt.clear(); let dup = 0;
     for (const id of ids){ const v = (cnt.get(id)||0) + 1; cnt.set(id,v); if (v > 1) dup++; }
@@ -148,9 +148,10 @@ function optimize(o){
     for (const k of PROTS) if ((pc[k]||0) > capP) V += 2*((pc[k]) - capP);
     for (const id of ids){
       const r = RX[id]; const w = recent[r.id];
-      if (w === 1) V += 5; else if (w === 2) V += 3; else if (w) V += 1.5;
+      if (w) V += [0, 12, 8, 5, 3.5, 2.2, 2, 1.8, 1.6, 1.4][w] || 1.2;
+      if (recentN[r.id] > 1) V += 1.5*(recentN[r.id] - 1);
       if (favs.has(r.id)) V -= 1;
-      if (!costOnly) V -= 1.5*pref[id];
+      if (!costOnly) V -= 2.5*pref[id];
     }
     return E + (costOnly ? 0.25 : 1)*V;
   }
@@ -200,9 +201,14 @@ function buildSlots(days, meals){
   for (let d=0; d<days; d++) for (const m of ["P","M","S"]) if (meals[m]) slots.push({d,m});
   return slots;
 }
+function recentCount(){
+  const n = {};
+  for (const w of S.history.slice(-8)) for (const id of new Set(w.ids)) n[id] = (n[id] || 0) + 1;
+  return n;
+}
 function recentMap(includeCurrent){
   const map = {};
-  const hist = S.history.slice(-4).reverse();
+  const hist = S.history.slice(-8).reverse();
   hist.forEach((w,i) => w.ids.forEach(id => { if (!map[id]) map[id] = i+1; }));
   if (includeCurrent && S.week) S.week.slots.forEach(s => { map[s.id] = 1; });
   return map;
@@ -236,7 +242,7 @@ function generateWeek(keepIds){
   const old = S.week;
   if (old && (old.done || old.start < addDaysISO(todayISO(), -4))) pushHistory(old);
   const locked = keepIds ? slots.map((s,i) => keepIds[i] != null ? keepIds[i] : null) : [];
-  const res = optimize({slots, pools, budget:S.budget, people:S.people, recent:recentMap(true), favs:S.favs, locked});
+  const res = optimize({slots, pools, budget:S.budget, people:S.people, recent:recentMap(true), recentN:recentCount(), favs:S.favs, locked});
   S.week = {start: todayISO(), days: S.days, slots: slots.map((s,i) => ({d:s.d, m:s.m, id:RX[res.ids[i]].id})), done:false, minCost:null};
   if (res.cost > S.budget + 0.01){
     const r2 = optimize({slots, pools, budget:S.budget, people:S.people, costOnly:true});
@@ -574,7 +580,8 @@ const KW = {
   udon:"(?:nouilles )?udon", feuilles_gyoza:"feuilles? (?:à|de) raviolis", colombo_ep:"(?:poudre à )?colombo", plantain:"bananes? plantains?", haricot_noir:"haricots noirs",
   lait_concentre:"lait concentré", cacao:"cacao", mascarpone:"mascarpone", boudoirs:"biscuits(?: cuillère)?", cafe:"café soluble", maizena:"(?:maïzena|fécule)",
   pois_casses:"pois cassés", sardine:"sardines?", pate_filo:"(?:feuilles de )?(?:pâte )?filo", sucre_vanille:"sucre vanillé", coco_rapee:"(?:noix de )?coco râpée",
-  pain_complet:"pain", saumon_fume:"saumon"
+  pain_complet:"pain", saumon_fume:"saumon",
+  orzo:"orzo", celeri_rave:"céleri", navet:"navets?", abricot_sec:"abricots", edamame:"edamame", poire:"poires?", bleu:"bleu"
 };
 const KWRE = {};
 for (const k in KW){
