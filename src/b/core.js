@@ -196,9 +196,9 @@ function allowed(r, opts){
   return true;
 }
 function poolFor(m){ return RX.filter(r => r.m.includes(m) && allowed(r)).map(r => r.idx); }
-function buildSlots(days, meals){
+function buildSlots(days, meals, off){
   const slots = [];
-  for (let d=0; d<days; d++) for (const m of ["P","M","S"]) if (meals[m]) slots.push({d,m});
+  for (let d=0; d<days; d++){ if (off && off.has(d)) continue; for (const m of ["P","M","S"]) if (meals[m]) slots.push({d,m}); }
   return slots;
 }
 function recentCount(){
@@ -234,7 +234,9 @@ function minCostEstimate(people, meals, days){
 }
 function generateWeek(keepIds){
   rebuild();
-  const slots = buildSlots(S.days, S.meals);
+  const offW = new Set(S.offDays || []), offD = new Set();
+  for (let d = 0; d < S.days; d++) if (offW.has(dayDate(todayISO(), d).getDay())) offD.add(d);
+  const slots = buildSlots(S.days, S.meals, offD);
   if (!slots.length){ toast("Coche au moins un repas dans les réglages."); return false; }
   const pools = {};
   for (const m of ["P","M","S"]) pools[m] = poolFor(m);

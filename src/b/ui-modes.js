@@ -301,3 +301,78 @@ function applyTicket(){
   save(); refreshPrices(); closeFull();
   toast(n ? n + " prix mis à jour" : "Ticket lu, les prix étaient déjà bons");
 }
+
+/* ═════════ Nouvelle semaine : assistant en 3 étapes ═════════ */
+const WZ = {step:0, d:null, est:{}};
+const WZ_IC = {
+  P:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M17 18a5 5 0 0 0-10 0M12 3v5M4.2 10.2l1.4 1.4M2 18h2M20 18h2M18.4 11.6l1.4-1.4M22 21.5H2M9 6l3-3 3 3"/></svg>',
+  M:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
+  S:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>',
+  me:'<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><circle cx="12" cy="7.5" r="4"/><path d="M4 21a8 8 0 0 1 16 0z"/></svg>'
+};
+const WZ_MEALS = [["P","Matin","Porridge, œufs, tartines…"],["M","Midi","Plats rapides, 30 minutes max"],["S","Soir","Plats complets et mijotés"]];
+function openWizard(){
+  const off = new Set(S.offDays || []), start = todayISO(), n = Math.max(1, Math.min(7, S.days || 7));
+  const days = [];
+  for (let i = 0; i < 7; i++){ const dt = dayDate(start, i); days.push({i, wd:dt.getDay(), dt, on: i < n && !off.has(dt.getDay())}); }
+  if (!days.some(d => d.on)) days.forEach(d => d.on = true);
+  WZ.step = 0; WZ.d = {people:S.people || 1, meals:{P:!!S.meals.P, M:!!S.meals.M, S:!!S.meals.S}, days, budget:S.budget, batch:!!(S.week && S.week.batch)};
+  if (SH.open) closeSheet();
+  if (FULL.kind){ const el = $("#full"); el.className = "full wiz"; FULL.kind = "wiz"; el.innerHTML = wizHTML(); hydrate(); return; }
+  openFull(wizHTML(), "wiz", "wiz");
+}
+function wizRender(){ const el = $("#full"); if (!el || FULL.kind !== "wiz") return; el.innerHTML = wizHTML(); hydrate(); const b = el.querySelector(".wz-body"); if (b) b.classList.add("in"); }
+function wizCounts(){
+  const d = WZ.d, nm = ["P","M","S"].filter(k => d.meals[k]).length, nd = d.days.filter(x => x.on).length;
+  return {nm, nd, meals:nm*nd, parts:nm*nd*d.people};
+}
+function wizEstimate(){
+  const d = WZ.d, last = Math.max(...d.days.filter(x => x.on).map(x => x.i)), key = [d.people, d.meals.P, d.meals.M, d.meals.S, d.days.map(x => +x.on).join("")].join("|");
+  if (!(key in WZ.est)){
+    const off = new Set(d.days.filter(x => !x.on && x.i <= last).map(x => x.i));
+    try { rebuild(); const slots = buildSlots(last + 1, d.meals, off); const pools = {}; for (const m of ["P","M","S"]) pools[m] = poolFor(m);
+      const saveStk = STK; STK = new Float64Array(IKEYS.length);
+      WZ.est[key] = slots.every(s => pools[s.m].length) ? optimize({slots, pools, budget:1e9, people:d.people, costOnly:true, iters:500 + 120*slots.length}).cost : null;
+      STK = saveStk;
+    } catch(e){ WZ.est[key] = null; }
+  }
+  return WZ.est[key];
+}
+function wizHTML(){
+  const d = WZ.d, s = WZ.step, c = wizCounts();
+  const dots = '<div class="wz-dots" aria-label="Étape ' + (s + 1) + ' sur 3">' + [0,1,2].map(j => '<span class="' + (j < s ? "ok" : j === s ? "cur" : "") + '"></span>').join("") + "</div>";
+  let h = '<div class="fhead"><button class="iconb press" data-act="wzback" aria-label="' + (s ? "Étape précédente" : "Fermer") + '">' + (s ? IC.back : IC.close) + '</button><div class="c">' + dots + '</div><span></span></div><div class="fscroll"><div class="wz-body">';
+  if (s === 0){
+    h += '<span class="wz-k">Nouvelle semaine</span><h1 class="wz-t">Pour combien de personnes ?</h1><p class="wz-p">J\'adapte les quantités et la liste de courses.</p><div class="wz-people" role="radiogroup" aria-label="Personnes">';
+    for (let n = 1; n <= 6; n++) h += '<button class="press" role="radio" data-act="wzpeople" data-k="' + n + '" aria-checked="' + (d.people === n) + '"><span class="ic">' + WZ_IC.me.repeat(Math.min(n, 3)) + '</span><b>' + n + "</b></button>";
+    h += "</div>";
+  } else if (s === 1){
+    h += '<h1 class="wz-t">Quels repas je te prépare ?</h1><div class="wz-meals">' + WZ_MEALS.map(([k, n, ex]) => '<button class="press" role="switch" data-act="wzmeal" data-k="' + k + '" aria-checked="' + !!d.meals[k] + '"><span class="ico">' + WZ_IC[k] + '</span><span class="tx"><b>' + n + "</b><small>" + ex + '</small></span><span class="sw" aria-hidden="true"></span></button>').join("") + "</div>";
+    h += '<div class="wz-sec"><div class="wz-row"><b>Quels jours ?</b><span>' + c.nd + " jour" + (c.nd > 1 ? "s" : "") + ' cochés</span></div><div class="wz-days" role="group" aria-label="Jours">' +
+      d.days.map(x => '<button class="press" data-act="wzday" data-k="' + x.i + '" aria-pressed="' + x.on + '" aria-label="' + esc(cap(fmtDay(x.dt))) + " " + x.dt.getDate() + '"><small>' + esc(fmtDay(x.dt).slice(0, 3)) + "</small><b>" + x.dt.getDate() + "</b></button>").join("") +
+      '</div><p class="wz-p sm">Décoche les jours où tu manges dehors.</p></div>';
+  } else {
+    const est = wizEstimate(), per = c.parts ? d.budget / c.parts : 0, low = est != null && est > d.budget + 0.01;
+    const used = d.days.filter(x => x.on);
+    h += '<h1 class="wz-t">Et le budget ?</h1><div class="wz-budget"><div class="r"><button class="press" data-act="wzbudget" data-d="-5" aria-label="Moins 5 €">−</button><b class="tnum">' + eur(d.budget).replace(",00", "") + '</b><button class="press" data-act="wzbudget" data-d="5" aria-label="Plus 5 €">+</button></div>' +
+      '<span class="m">≈ ' + eur(per) + " par part" + (est != null ? ' · semaine la moins chère ≈ ' + eur(est) : "") + "</span>" + (low ? '<span class="w">C\'est juste : monte un peu le budget, ou retire un repas.</span>' : "") + "</div>";
+    h += '<div class="wz-recap"><b>Récap</b><div><span>Personnes</span><b>' + d.people + '</b></div><div><span>Jours</span><b>' + (used.length === 7 ? "toute la semaine" : used.map(x => fmtDay(x.dt).slice(0, 3) + ".").join(" ")) + '</b></div><div><span>Repas</span><b>' + WZ_MEALS.filter(([k]) => d.meals[k]).map(([, n]) => n.toLowerCase()).join(", ") + '</b></div><div class="t"><span>Total</span><b>' + c.meals + " repas · " + c.parts + " parts</b></div></div>";
+    h += '<div class="wz-sec"><b>Style</b>' + seg("wzstyle", [["classic","Classique"],["batch","Batch cooking"]], d.batch ? "batch" : "classic") + "</div>";
+    if (S.week && !S.week.done) h += '<p class="wz-p sm">Ta semaine actuelle et les cases cochées de ta liste seront remplacées.</p>';
+  }
+  h += "</div></div>";
+  const ok = s !== 1 || (c.nm && c.nd);
+  h += '<div class="wz-foot">' + (s < 2 ? '<button class="btn block dark press" data-act="wznext"' + (ok ? "" : " disabled") + ">" + (s === 1 ? "Continuer · " + c.meals + " repas" : "Continuer") + "</button>"
+    : '<span class="wz-p sm" style="text-align:center">Tu pourras changer chaque plat ensuite.</span><button class="btn primary block press" data-act="wzgo">' + IC.sparkle + "Composer ma semaine</button>") + "</div>";
+  return h;
+}
+function wizGo(){
+  const d = WZ.d, on = d.days.filter(x => x.on); if (!on.length) return;
+  const last = Math.max(...on.map(x => x.i));
+  S.people = d.people; S.meals = {P:d.meals.P, M:d.meals.M, S:d.meals.S}; S.budget = d.budget;
+  S.days = last + 1; S.offDays = d.days.filter(x => !x.on && x.i <= last).map(x => x.wd);
+  if (d.batch) S.batchDays = Math.max(3, Math.min(7, on.length));
+  save(); closeFull();
+  const ok = d.batch ? generateBatchWeek() : generateWeek();
+  if (ok){ UI.enter = true; UI.lastTotal = null; UI.dirty = false; render(); SC().scrollTop = 0; toast("Nouvelle semaine prête"); buzz([8, 40, 8]); }
+}

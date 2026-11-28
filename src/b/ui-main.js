@@ -45,9 +45,16 @@ const A = {
   day: el => { const d = +el.dataset.d; go("week"); setTimeout(() => { const b = $("#day-" + d); if (b){ b.scrollIntoView({block:"start", behavior: reduced() ? "auto" : "smooth"}); b.classList.add("pop"); } }, 60); },
 
   /* Semaine */
-  "newweek-ask": () => openConfirm("Nouvelle semaine", "Je te prépare une semaine différente de celle-ci, toujours dans ton budget de " + eur(S.budget) + "." + (S.week && !S.week.done ? " Les cases cochées de ta liste seront remises à zéro." : ""),
-    '<button class="btn primary block" data-act="newweek-go">' + IC.dice + 'Créer la nouvelle semaine</button><button class="btn block" data-act="close">Garder celle-ci</button>'),
-  "newweek-go": () => { closeSheet(); regenWeek(); },
+  "newweek-ask": () => openWizard(),
+  "newweek-go": () => openWizard(),
+  wzback: () => { if (WZ.step) { WZ.step--; wizRender(); } else closeFull(); },
+  wznext: () => { const c = wizCounts(); if (WZ.step === 1 && !(c.nm && c.nd)) return; WZ.step = Math.min(2, WZ.step + 1); buzz(5); wizRender(); },
+  wzpeople: el => { WZ.d.people = +el.dataset.k; buzz(5); el.parentNode.querySelectorAll("button").forEach(b => b.setAttribute("aria-checked", b === el)); },
+  wzmeal: el => { const k = el.dataset.k; WZ.d.meals[k] = !WZ.d.meals[k]; buzz(5); wizRender(); },
+  wzday: el => { const x = WZ.d.days[+el.dataset.k]; x.on = !x.on; buzz(5); wizRender(); },
+  wzbudget: el => { WZ.d.budget = Math.max(10, Math.min(400, WZ.d.budget + +el.dataset.d)); buzz(5); wizRender(); },
+  wzstyle: el => { WZ.d.batch = el.dataset.k === "batch"; segPick(el); buzz(5); },
+  wzgo: () => wizGo(),
   applyweek: () => { UI.dirty = false; closeSheet(); regenWeek(); },
   wmode: el => {
     const k = el.dataset.k, cur = S.week && S.week.batch ? "batch" : "classic"; if (k === cur) return;

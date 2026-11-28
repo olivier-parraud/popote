@@ -182,6 +182,7 @@ function viewWeek(){
   const ti = todayIndex();
   for (let d = 0; d < w.days; d++){
     const date = dayDate(w.start, d), sl = w.slots.map((s, i) => ({...s, i})).filter(s => s.d === d);
+    if (!sl.length) continue;
     const cost = totalFor(sl.map(s => RBYID[s.id] ? RBYID[s.id].idx : -1), S.people, false);
     h += '<section class="dayblock st"' + st(k++) + ' id="day-' + d + '"><div class="dayh"><span class="l"><span class="h3">' + esc(cap(fmtDay(date))) + " " + date.getDate() + "</span>" + (d === ti ? '<span class="tag green">Aujourd\'hui</span>' : "") + '</span><span class="c tnum">' + eur(cost) + '</span></div><div class="meals">';
     for (const s of sl){
