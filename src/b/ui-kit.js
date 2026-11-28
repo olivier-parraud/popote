@@ -108,11 +108,18 @@ if (MQ_DARK && MQ_DARK.addEventListener) MQ_DARK.addEventListener("change", appl
 
 /* ── Message en haut de l'écran ── */
 let toastTimer = 0;
-function toast(msg, icon){
+function toast(msg, icon, action){
   const t = $("#toast"); if (!t) return;
-  t.innerHTML = '<span class="ic">' + (icon || IC.check) + "</span><span>" + esc(msg) + "</span>";
-  t.hidden = false; t.className = ""; void t.offsetWidth; t.className = "show";
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.className = "hide"; setTimeout(() => { if (t.className === "hide") t.hidden = true; }, 320); }, 2600);
+  t.innerHTML = '<span class="ic">' + (icon || IC.check) + "</span><span>" + esc(msg) + "</span>" +
+    (action ? '<button class="tact press" data-act="' + action.act + '"' + (action.k ? ' data-k="' + esc(action.k) + '"' : "") + ">" + esc(action.label) + "</button>" : "");
+  t.classList.toggle("has-act", !!action);
+  t.hidden = false; t.classList.remove("show", "hide"); void t.offsetWidth; t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(toastHide, action ? 4500 : 2600);
+}
+function toastHide(){
+  const t = $("#toast"); if (!t || t.hidden) return;
+  clearTimeout(toastTimer); t.classList.remove("show"); t.classList.add("hide");
+  setTimeout(() => { if (t.classList.contains("hide")) t.hidden = true; }, 320);
 }
 
 /* ── Son, écran allumé, miettes ── */

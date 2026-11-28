@@ -687,10 +687,11 @@ function fillBatchWeek(set, counts, slots, opt){
   }
   const pList = shuffleWithSeed(poolFor("P").map(i => RX[i]), (Math.random()*1000)|0);
   let a = 0, pb = 0;
-  const keepP = opt.keepP || {};
+  const keepP = opt.keepP || {}, keepRm = opt.keepProgress && S.week && S.week.removed;
   S.week = {start:opt.start || todayISO(), days:S.batchDays || 5, batch:true, minCost:null, done:false,
     slots:slots.map(s => ({d:s.d, m:s.m, id: s.m === "P" ? (keepP[s.d] || (pList.length ? pList[(pb++) % pList.length].id : "porridge-banane")) : assign[a++]}))};
   const tot = weekTotal(); if (tot > S.budget + 0.01) S.week.minCost = tot;
+  if (keepRm) S.week.removed = keepRm;
   if (!opt.keepProgress){ S.checked = {}; S.batchDone = {}; }
   save();
 }

@@ -219,20 +219,22 @@ function batchTop(i){
 /* ═════════ Courses ═════════ */
 function listData(){
   const recipes = weekIdx().filter(i => i >= 0).map(i => RX[i]);
-  const items = buildList(recipes, S.people, true);
-  return {recipes, items, toBuy:items.filter(it => !it.staple && it.buy > 1e-9), covered:items.filter(it => !it.staple && it.buy <= 1e-9), staples:items.filter(it => it.staple), total:items.reduce((s,it) => s + (it.counted ? it.cost : 0), 0)};
+  const all = buildList(recipes, S.people, true), rm = (S.week && S.week.removed) || {};
+  const items = all.filter(it => it.staple || !rm[it.k]);
+  return {recipes, items, all, removed:all.filter(it => !it.staple && rm[it.k]), toBuy:items.filter(it => !it.staple && it.buy > 1e-9), covered:items.filter(it => !it.staple && it.buy <= 1e-9), staples:items.filter(it => it.staple), total:items.reduce((s,it) => s + (it.counted ? it.cost : 0), 0)};
 }
 function itemHTML(it){
   const done = !!S.checked[it.k];
   return '<div class="item' + (done ? " done" : "") + '" data-k="' + it.k + '"><button class="press" data-act="check" data-k="' + it.k + '" aria-pressed="' + done + '" aria-label="' + esc(it.g.n) + ' dans le chariot" style="display:grid">' + box(false) + "</button>" +
     '<button data-act="check" data-k="' + it.k + '" tabindex="-1" style="min-width:0;display:flex;flex-direction:column;gap:1px;text-align:left"><span class="nm">' + esc(it.g.n) + '</span><span class="q">' + qtyLabel(it.k, it.need) + (packLabel(it) ? " · " + packLabel(it) : "") + (it.have > 0 ? " · <b>" + qtyLabel(it.k, it.have) + " au placard</b>" : "") + "</span></button>" +
-    '<button class="pr" data-act="editprice" data-k="' + it.k + '" aria-label="Modifier le prix de ' + esc(it.g.n) + '">' + eur(it.cost) + "</button></div>";
+    '<button class="pr" data-act="editprice" data-k="' + it.k + '" aria-label="Modifier le prix de ' + esc(it.g.n) + '">' + eur(it.cost) + "</button>" +
+    '<button class="rmb press" data-act="lremove" data-k="' + it.k + '" aria-label="Retirer ' + esc(it.g.n) + ' de la liste">' + IC.close + "</button></div>";
 }
 function viewList(){
   const s = store();
   let h = '<header class="vh st"' + st(0) + '><div class="t"><span class="sub">' + storeLogo(s, "sm") + esc(s.n) + (S.week ? " · " + listData().toBuy.length + " articles" : "") + '</span><h1 class="h1">Courses</h1></div><button class="iconb press" data-act="copylist" aria-label="Copier la liste">' + IC.copy + "</button></header>";
   if (!S.week) return h + emptyWeek();
-  const {recipes, toBuy, covered, staples, total} = listData();
+  const {recipes, toBuy, covered, staples, total, removed} = listData();
   const nDone = toBuy.filter(it => S.checked[it.k]).length, over = total > S.budget + 0.01;
   h += '<section class="total st"' + st(1) + ' aria-label="Total"><div class="sec-h" style="align-items:flex-end;padding:0"><div style="display:flex;flex-direction:column;gap:1px"><span class="lab">Total estimé</span><span class="big" id="listTotal" data-v="' + total.toFixed(2) + '">' + eur(total) + "</span></div>" +
     (over ? '<span class="tag warn">Dépasse de ' + eur(total - S.budget) + "</span>" : '<span class="tag green">Reste ' + eur(S.budget - total) + "</span>") +
@@ -268,6 +270,10 @@ function viewList(){
     }
     for (const it of covered) h += '<div class="item pantry">' + box(true) + '<span style="min-width:0;display:flex;flex-direction:column;gap:1px"><span class="nm">' + esc(it.g.n) + '</span><span class="q">' + qtyLabel(it.k, it.need) + ' pris dans ton stock</span></span><span class="state ok">Au placard</span></div>';
     h += "</div></div></section>";
+  }
+  if (removed.length && UI.listMode !== "pantry"){
+    h += '<section class="aisle removed st"' + st(k++) + '><div class="ah"><span class="h3">Retirés de la liste</span><span class="muted" style="font-size:13px;font-weight:600">Pas comptés dans le total</span></div><div class="items">' +
+      removed.map(it => '<div class="item off" data-k="' + it.k + '"><span class="dot" aria-hidden="true"></span><span style="min-width:0;display:flex;flex-direction:column;gap:1px"><span class="nm">' + esc(it.g.n) + '</span><span class="q">' + qtyLabel(it.k, it.need) + " · " + eur(it.cost) + '</span></span><button class="btn sm tint press" data-act="lrestore" data-k="' + it.k + '">Remettre</button></div>').join("") + "</div></section>";
   }
   h += '<div class="st" style="display:flex;flex-direction:column;gap:10px;margin-top:4px"' + st(k++) + ">" +
     (S.week.done ? '<div class="hint" style="background:var(--green-tint);color:var(--green-ink)">' + IC.check + '<span>Courses faites. Le reste des paquets est rangé dans ton placard pour la semaine prochaine.</span></div><button class="btn" data-act="undodone">Annuler « Courses faites »</button>'

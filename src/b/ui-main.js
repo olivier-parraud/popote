@@ -20,7 +20,7 @@ function doneShopping(){
   const items = buildList(recipes, S.people, true);
   S.week.stockBefore = JSON.parse(JSON.stringify(S.stock));
   for (const it of items){
-    if (it.staple) continue;
+    if (it.staple || (S.week.removed && S.week.removed[it.k])) continue;
     const g = it.g;
     if (!g.fl.includes("K")){ delete S.stock[it.k]; continue; }
     let bought = 0;
@@ -137,6 +137,15 @@ const A = {
     $$('.item[data-k="' + k + '"]').forEach(r2 => r2.classList.toggle("done", on));
     cartSummary();
   },
+  lremove: el => {
+    const k = el.dataset.k, row = el.closest(".item"), g = I[k];
+    if (!S.week) return;
+    S.week.removed = S.week.removed || {}; S.week.removed[k] = 1; delete S.checked[k]; save(); buzz(8);
+    const go = () => keepY(render);
+    if (row && !document.documentElement.classList.contains("rm")){ row.style.height = row.offsetHeight + "px"; void row.offsetHeight; row.classList.add("out"); setTimeout(go, 240); } else go();
+    toast((g ? g.n : "Article") + " retiré de la liste", IC.trash, {label:"Annuler", act:"lrestore", k});
+  },
+  lrestore: el => { const k = el.dataset.k; if (S.week && S.week.removed){ delete S.week.removed[k]; save(); } buzz(6); toastHide(); keepY(render); },
   tobuy: el => { const k = el.dataset.k; if (S.toBuy[k]) delete S.toBuy[k]; else S.toBuy[k] = 1; save(); refreshPrices(); buzz(6); keepY(render); },
   editprice: el => openPrice(el.dataset.k),
   saveprice: el => {
