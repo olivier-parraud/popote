@@ -7,6 +7,7 @@ function cartSummary(){
   if (bar) bar.style.width = (d.toBuy.length ? nDone/d.toBuy.length*100 : 0) + "%";
   if (c) c.textContent = nDone + " sur " + d.toBuy.length + " dans le chariot · " + d.recipes.length + " repas";
   const cn = $("#cartN"); if (cn) cn.textContent = nDone;
+  if ($(".smap")) mapRefresh();
   UI.badge = d.toBuy.length - nDone;
   const b = $('#tabbar .tab[data-tab="list"] .badge');
   if (b){ if (UI.badge){ b.textContent = UI.badge; b.classList.remove("bump"); void b.offsetWidth; b.classList.add("bump"); } else b.remove(); }
@@ -47,6 +48,9 @@ const A = {
   /* Semaine */
   "newweek-ask": () => openWizard(),
   "newweek-go": () => openWizard(),
+  "delweek-ask": () => openConfirm("Supprimer cette semaine ?", "Les repas et la liste de courses de cette semaine seront effacés. Ton placard, tes favoris et tes réglages ne changent pas.",
+    '<button class="btn block danger" data-act="delweek-go">' + IC.trash + 'Supprimer la semaine</button><button class="btn block" data-act="close">Annuler</button>'),
+  "delweek-go": () => { closeSheet(); S.week = null; S.checked = {}; S.batchDone = {}; S.weekCleared = true; save(); UI.lastTotal = null; UI.enter = true; UI.tab = "today"; render(); SC().scrollTop = 0; toast("Semaine supprimée", IC.trash); buzz([8, 40, 8]); },
   wzback: () => { if (WZ.step) { WZ.step--; wizRender(); } else closeFull(); },
   wznext: () => { const c = wizCounts(); if (WZ.step === 1 && !(c.nm && c.nd)) return; WZ.step = Math.min(2, WZ.step + 1); buzz(5); wizRender(); },
   wzpeople: el => { WZ.d.people = +el.dataset.k; buzz(5); el.parentNode.querySelectorAll("button").forEach(b => b.setAttribute("aria-checked", b === el)); },
@@ -136,6 +140,7 @@ const A = {
   reroll: () => { UI.tonightSeed++; buzz(8); refreshSheet(() => openTonight(true)); },
 
   /* Courses */
+  mapgo: el => { const a = el.dataset.a; if (a === UI.mapA) return; UI.mapA = a; buzz(5); keepY(render); const it = $(".mside .items"); if (it) it.scrollTop = 0; },
   lmode: el => { if (el.dataset.k === UI.listMode) return; segPick(el); UI.listMode = el.dataset.k; buzz(5); setTimeout(() => keepY(render), reduced() ? 0 : 200); },
   check: el => {
     const k = el.dataset.k, row = el.closest(".item"), on = !S.checked[k];
@@ -342,7 +347,7 @@ document.addEventListener("change", e => {
 function start(){
   rebuild(); shell(); applyTheme();
   S.launches = (S.launches || 0) + 1; save();
-  if (S.onboarded && !S.week) generateWeek();
+  if (S.onboarded && !S.week && !S.weekCleared) generateWeek();
   render(); timerLoop();
   showSplash(() => { if (!S.onboarded) showOnboarding(); });
 }

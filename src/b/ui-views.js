@@ -169,7 +169,7 @@ function emptyWeek(){
 /* ═════════ Semaine ═════════ */
 function viewWeek(){
   const w = S.week;
-  let h = '<header class="vh st"' + st(0) + '><div class="t"><span class="sub">' + (w ? esc(fmtDM(dayDate(w.start,0))) + " → " + esc(fmtDM(dayDate(w.start, w.days-1))) + " · " : "") + esc(store().n) + '</span><h1 class="h1">Ta semaine</h1></div><button class="iconb press" data-act="newweek-ask" aria-label="Refaire une semaine">' + IC.refresh + "</button></header>";
+  let h = '<header class="vh st"' + st(0) + '><div class="t"><span class="sub">' + (w ? esc(fmtDM(dayDate(w.start,0))) + " → " + esc(fmtDM(dayDate(w.start, w.days-1))) + " · " : "") + esc(store().n) + '</span><h1 class="h1">Ta semaine</h1></div><div style="display:flex;gap:8px">' + (w ? '<button class="iconb press" data-act="delweek-ask" aria-label="Supprimer la semaine">' + IC.trash + "</button>" : "") + '<button class="iconb press" data-act="newweek-ask" aria-label="Refaire une semaine">' + IC.refresh + "</button></div></header>";
   h += '<div class="st"' + st(1) + ">" + seg("wmode", [["classic","Classique"],["batch","Batch cooking"]], w && w.batch ? "batch" : "classic") + "</div>";
   if (!w) return h + emptyWeek();
   const total = weekTotal(), over = total > S.budget + 0.01;
@@ -195,7 +195,7 @@ function viewWeek(){
     }
     h += "</div></section>";
   }
-  return h + "</div>";
+  return h + '</div><button class="linkb st" data-act="delweek-ask"' + st(k++) + ">" + IC.trash + "Supprimer cette semaine</button>";
 }
 function batchTop(i){
   const bd = S.batchDays || 5, dishes = batchPlan(), n = S.week.slots.filter(s => s.m !== "P").length;
@@ -294,6 +294,33 @@ function pantryHTML(staples, covered){
   for (const it of covered) h += '<div class="item pantry">' + box(true) + '<span style="min-width:0;display:flex;flex-direction:column;gap:1px"><span class="nm">' + esc(it.g.n) + '</span><span class="q">' + qtyLabel(it.k, it.need) + ' pris dans ton stock</span></span><span class="state ok">Au placard</span></div>';
   return h + "</div></div>";
 }
+/* Plan du magasin : un bloc par rayon, la liste du rayon choisi à droite */
+function mapAisles(toBuy){ return AISLE_ORDER.map(a => ({a, items:toBuy.filter(it => it.g.r === a)})).filter(x => x.items.length); }
+function mapBlock(x, sel){
+  const n = x.items.length, d = x.items.filter(it => S.checked[it.k]).length, span = n >= 7 ? 3 : n >= 3 ? 2 : 1;
+  return '<button class="mapb t-' + x.a + (sel ? " sel" : "") + (d === n ? " ok" : "") + '" data-act="mapgo" data-a="' + x.a + '" data-a2="' + x.a + '" style="flex:' + span + ' 1 ' + (150 * span) + 'px" aria-pressed="' + sel + '">' +
+    '<span class="n"><b>' + RAYONS[x.a].n + '</b><small><span class="mc">' + d + "</span> sur " + n + " dans le chariot</small></span>" +
+    '<span class="f"><span class="p tnum">' + eur(x.items.reduce((s, it) => s + it.cost, 0)) + '</span>' + (sel ? '<span class="pill">Ouvert</span>' : d === n ? '<span class="pill ok">' + IC.check + "</span>" : "") + '</span><span class="mbar"><i style="width:' + (d / n * 100) + '%"></i></span></button>';
+}
+function storeMapHTML(toBuy){
+  const A = mapAisles(toBuy);
+  if (!A.length) return '<div class="empty st"' + st(3) + ">" + mascot("art") + "<p>Tout est déjà au placard pour cette semaine.</p></div>";
+  if (!A.some(x => x.a === UI.mapA)) UI.mapA = (A.find(x => x.items.some(it => !S.checked[it.k])) || A[0]).a;
+  const cur = A.find(x => x.a === UI.mapA), ci = A.indexOf(cur), nx = A[(ci + 1) % A.length];
+  let h = '<div class="smap st"' + st(3) + '><div class="map"><span class="mlab">Plan du magasin · clique un rayon</span><div class="mgrid">' + A.map(x => mapBlock(x, x === cur)).join("") + '</div><div class="mfoot"><span>Entrée →</span><span class="cash">Caisses</span></div></div>';
+  h += '<aside class="mside t-' + cur.a + '"><div class="ah"><h2 class="h2">' + RAYONS[cur.a].n + '</h2><span class="tnum" style="font-weight:700">' + eur(cur.items.reduce((s, it) => s + it.cost, 0)) + '</span><button class="rmb press" data-act="lremoveaisle" data-a="' + cur.a + '" aria-label="Retirer tout le rayon ' + esc(RAYONS[cur.a].n) + '">' + IC.close + '</button></div>' +
+    '<div class="items" tabindex="0" aria-label="' + esc(RAYONS[cur.a].n) + '">' + cur.items.map(itemHTML).join("") + "</div>" +
+    (A.length > 1 ? '<button class="btn dark block press" data-act="mapgo" data-a="' + nx.a + '">Rayon suivant : ' + RAYONS[nx.a].n + " →</button>" : "") + "</aside></div>";
+  return h;
+}
+function mapRefresh(){
+  for (const b of $$(".mapb[data-a2]")){
+    const a = b.dataset.a2, rows = $$('.mside.t-' + a + ' .item'), its = listData().toBuy.filter(it => it.g.r === a), d = its.filter(it => S.checked[it.k]).length;
+    const mc = b.querySelector(".mc"); if (mc) mc.textContent = d;
+    const i = b.querySelector(".mbar i"); if (i) i.style.width = (its.length ? d / its.length * 100 : 0) + "%";
+    b.classList.toggle("ok", its.length > 0 && d === its.length);
+  }
+}
 function viewListDesk(){
   const s = store(), {recipes, toBuy, covered, staples, total} = listData();
   const nDone = toBuy.filter(it => S.checked[it.k]).length, over = total > S.budget + 0.01;
@@ -308,20 +335,14 @@ function viewListDesk(){
     '<div class="kpi"><span class="lab">Affichage</span>' + seg("lmode", [["aisle","Par rayon"],["dish","Par plat"],["pantry","Placard"]], UI.listMode, "sm") + "</div></section>";
   if (S.week.done) h += '<div class="hint st" style="background:var(--green-tint);color:var(--green-ink)"' + st(2) + ">" + IC.check + "<span>Courses faites. Le reste des paquets est rangé dans ton placard pour la semaine prochaine.</span></div>";
   if (UI.listMode === "pantry") return h + '<section class="sec st dl-pantry"' + st(3) + ">" + pantryHTML(staples, covered) + "</section>";
+  if (UI.listMode === "aisle") return h + storeMapHTML(toBuy);
   const cols = [];
-  if (UI.listMode === "aisle"){
-    for (const a of AISLE_ORDER){
-      const list = toBuy.filter(it => it.g.r === a); if (!list.length) continue;
-      cols.push('<section class="aisle dl-col t-' + a + '"><div class="ah"><span class="dl-t"><span class="h3">' + RAYONS[a].n + '</span><span class="dl-s">' + list.length + " article" + (list.length > 1 ? "s" : "") + " · " + eur(list.reduce((s,it) => s + it.cost, 0)) + '</span></span><button class="rmb press" data-act="lremoveaisle" data-a="' + a + '" aria-label="Retirer tout le rayon ' + esc(RAYONS[a].n) + '">' + IC.close + '</button></div><div class="items" tabindex="0" aria-label="' + esc(RAYONS[a].n) + '">' + list.map(itemHTML).join("") + "</div></section>");
-    }
-  } else {
-    const seen = new Set();
-    for (const r of recipes){
-      if (seen.has(r.id)) continue; seen.add(r.id);
-      const n = recipes.filter(x => x.id === r.id).length, mine = toBuy.filter(it => r.i.some(([kk]) => kk === it.k));
-      if (!mine.length) continue;
-      cols.push('<section class="aisle dl-col"><div class="ah"><span class="dl-t"><span class="h3">' + esc(r.n) + '</span><span class="dl-s">' + mine.length + " article" + (mine.length > 1 ? "s" : "") + (n > 1 ? " · " + n + " repas" : "") + '</span></span></div><div class="items" tabindex="0" aria-label="' + esc(r.n) + '">' + mine.map(itemHTML).join("") + "</div></section>");
-    }
+  const seen = new Set();
+  for (const r of recipes){
+    if (seen.has(r.id)) continue; seen.add(r.id);
+    const n = recipes.filter(x => x.id === r.id).length, mine = toBuy.filter(it => r.i.some(([kk]) => kk === it.k));
+    if (!mine.length) continue;
+    cols.push('<section class="aisle dl-col"><div class="ah"><span class="dl-t"><span class="h3">' + esc(r.n) + '</span><span class="dl-s">' + mine.length + " article" + (mine.length > 1 ? "s" : "") + (n > 1 ? " · " + n + " repas" : "") + '</span></span></div><div class="items" tabindex="0" aria-label="' + esc(r.n) + '">' + mine.map(itemHTML).join("") + "</div></section>");
   }
   if (!cols.length) return h + '<div class="empty st"' + st(3) + ">" + mascot("art") + "<p>Tout est déjà au placard pour cette semaine.</p></div>";
   return h + '<div class="dl-cols st"' + st(3) + ">" + cols.join("") + "</div>";

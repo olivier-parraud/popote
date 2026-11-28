@@ -251,7 +251,7 @@ function generateWeek(keepIds){
     S.week.minCost = Math.min(res.cost, r2.cost);
     if (r2.cost < res.cost - 0.5) S.week.slots = slots.map((s,i) => ({d:s.d, m:s.m, id:RX[r2.ids[i]].id}));
   }
-  S.checked = {};
+  S.checked = {}; S.weekCleared = false;
   save();
   return true;
 }
@@ -701,7 +701,7 @@ function fillBatchWeek(set, counts, slots, opt){
     slots:slots.map(s => ({d:s.d, m:s.m, id: s.m === "P" ? (keepP[s.d] || (pList.length ? pList[(pb++) % pList.length].id : "porridge-banane")) : assign[a++]}))};
   const tot = weekTotal(); if (tot > S.budget + 0.01) S.week.minCost = tot;
   if (keepRm) S.week.removed = keepRm;
-  if (!opt.keepProgress){ S.checked = {}; S.batchDone = {}; }
+  if (!opt.keepProgress){ S.checked = {}; S.batchDone = {}; } S.weekCleared = false;
   save();
 }
 function batchDishes(){
