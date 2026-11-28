@@ -35,11 +35,13 @@ function mascotMini(){
     '</g><ellipse cx="41" cy="46" rx="3.4" ry="4" fill="#6B3E1C"/><ellipse cx="59" cy="46" rx="3.4" ry="4" fill="#6B3E1C"/><path d="M42 56 Q50 63 58 56" stroke="#6B3E1C" stroke-width="4" stroke-linecap="round" fill="none"/></svg>';
 }
 
+const DESK = matchMedia("(min-width:1024px) and (min-height:560px)");
 function render(){
   const v = $("#view"); if (!v) return;
   if (S.week){ const d = listData(); UI.badge = d.toBuy.filter(it => !S.checked[it.k]).length; } else UI.badge = 0;
+  UI.desk = DESK.matches;
   const views = {today:viewToday, week:viewWeek, list:viewList, recipes:viewRecipes};
-  v.className = "view" + (UI.enter ? " enter" : "") + (UI.tab === "recipes" || UI.tab === "week" || UI.tab === "today" || UI.tab === "list" ? " wide" : "");
+  v.className = "view" + (UI.enter ? " enter" : "") + (UI.tab === "recipes" || UI.tab === "week" || UI.tab === "today" || UI.tab === "list" ? " wide" : "") + (UI.tab === "list" && UI.desk && S.week ? " desk-list" : "");
   v.innerHTML = views[UI.tab]();
   $("#topt").textContent = TITLES[UI.tab];
   $("#tabbar").innerHTML = tabbarHTML();
@@ -234,6 +236,7 @@ function viewList(){
   const s = store();
   let h = '<header class="vh st"' + st(0) + '><div class="t"><span class="sub">' + storeLogo(s, "sm") + esc(s.n) + (S.week ? " · " + listData().toBuy.length + " articles" : "") + '</span><h1 class="h1">Courses</h1></div><button class="iconb press" data-act="copylist" aria-label="Copier la liste">' + IC.copy + "</button></header>";
   if (!S.week) return h + emptyWeek();
+  if (UI.desk) return viewListDesk();
   const {recipes, toBuy, covered, staples, total} = listData();
   const nDone = toBuy.filter(it => S.checked[it.k]).length, over = total > S.budget + 0.01;
   h += '<section class="total st"' + st(1) + ' aria-label="Total"><div class="sec-h" style="align-items:flex-end;padding:0"><div style="display:flex;flex-direction:column;gap:1px"><span class="lab">Total estimé</span><span class="big" id="listTotal" data-v="' + total.toFixed(2) + '">' + eur(total) + "</span></div>" +
@@ -277,6 +280,50 @@ function viewList(){
                  : '<button class="btn primary block" data-act="done">' + IC.check + "Courses faites</button>") +
     '<p class="note" style="text-align:center">Prix estimés pour ' + esc(s.n) + ". Touche un prix pour le corriger : l'appli s'en souvient.</p></div>";
   return h;
+}
+
+/* Courses sur grand écran : un rayon par colonne, chaque colonne défile seule */
+function pantryHTML(staples, covered){
+  let h = '<p class="note">Coché = tu l\'as déjà chez toi : ce n\'est pas compté dans le total. Touche un article s\'il t\'en manque.</p><div class="aisle"><div class="items">';
+  for (const it of staples){
+    const have = !S.toBuy[it.k];
+    h += '<button class="item pantry press" data-act="tobuy" data-k="' + it.k + '" aria-pressed="' + have + '">' + box(have) + '<span style="min-width:0;display:flex;flex-direction:column;gap:1px"><span class="nm">' + esc(it.g.n) + '</span><span class="q">' + qtyLabel(it.k, it.need) + " cette semaine</span></span>" +
+      (have ? '<span class="state ok">J\'en ai</span>' : '<span class="state buy">À acheter<small>' + eur(it.cost) + "</small></span>") + "</button>";
+  }
+  for (const it of covered) h += '<div class="item pantry">' + box(true) + '<span style="min-width:0;display:flex;flex-direction:column;gap:1px"><span class="nm">' + esc(it.g.n) + '</span><span class="q">' + qtyLabel(it.k, it.need) + ' pris dans ton stock</span></span><span class="state ok">Au placard</span></div>';
+  return h + "</div></div>";
+}
+function viewListDesk(){
+  const s = store(), {recipes, toBuy, covered, staples, total} = listData();
+  const nDone = toBuy.filter(it => S.checked[it.k]).length, over = total > S.budget + 0.01;
+  let h = '<header class="vh dl-h st"' + st(0) + '><div class="t"><span class="sub">' + storeLogo(s, "sm") + esc(s.n) + " · dans l\'ordre du magasin</span><h1 class=\"h1\">Courses</h1></div><div class=\"dl-acts\">" +
+    '<button class="btn tint" data-act="store-open">' + IC.list + 'Au magasin</button><button class="btn caramel" data-act="ticket">' + IC.scan + "Scanner un ticket</button>" +
+    (S.week.done ? '<button class="btn" data-act="undodone">Annuler « Courses faites »</button>' : '<button class="btn primary" data-act="done">' + IC.check + "Courses faites</button>") +
+    '<button class="iconb press" data-act="copylist" aria-label="Copier la liste">' + IC.copy + "</button></div></header>";
+  h += '<section class="dl-kpis st"' + st(1) + ' aria-label="Total">' +
+    '<div class="kpi dark"><span class="lab">Total estimé</span><span class="big" id="listTotal" data-v="' + total.toFixed(2) + '">' + eur(total) + "</span></div>" +
+    '<div class="kpi ' + (over ? "warn" : "ok") + '"><span class="lab">' + (over ? "Dépasse ton budget de " + eur(S.budget) : "Reste sur " + eur(S.budget)) + '</span><span class="big">' + eur(Math.abs(S.budget - total)) + "</span></div>" +
+    '<div class="kpi"><span class="lab">Dans le chariot · ' + recipes.length + ' repas</span><span class="big"><span id="cartN">' + nDone + '</span> <small>sur ' + toBuy.length + '</small></span><div class="bar"><i id="cartBar" style="width:' + (toBuy.length ? nDone/toBuy.length*100 : 0) + '%"></i></div></div>' +
+    '<div class="kpi"><span class="lab">Affichage</span>' + seg("lmode", [["aisle","Par rayon"],["dish","Par plat"],["pantry","Placard"]], UI.listMode, "sm") + "</div></section>";
+  if (S.week.done) h += '<div class="hint st" style="background:var(--green-tint);color:var(--green-ink)"' + st(2) + ">" + IC.check + "<span>Courses faites. Le reste des paquets est rangé dans ton placard pour la semaine prochaine.</span></div>";
+  if (UI.listMode === "pantry") return h + '<section class="sec st dl-pantry"' + st(3) + ">" + pantryHTML(staples, covered) + "</section>";
+  const cols = [];
+  if (UI.listMode === "aisle"){
+    for (const a of AISLE_ORDER){
+      const list = toBuy.filter(it => it.g.r === a); if (!list.length) continue;
+      cols.push('<section class="aisle dl-col t-' + a + '"><div class="ah"><span class="dl-t"><span class="h3">' + RAYONS[a].n + '</span><span class="dl-s">' + list.length + " article" + (list.length > 1 ? "s" : "") + " · " + eur(list.reduce((s,it) => s + it.cost, 0)) + '</span></span><button class="rmb press" data-act="lremoveaisle" data-a="' + a + '" aria-label="Retirer tout le rayon ' + esc(RAYONS[a].n) + '">' + IC.close + '</button></div><div class="items" tabindex="0" aria-label="' + esc(RAYONS[a].n) + '">' + list.map(itemHTML).join("") + "</div></section>");
+    }
+  } else {
+    const seen = new Set();
+    for (const r of recipes){
+      if (seen.has(r.id)) continue; seen.add(r.id);
+      const n = recipes.filter(x => x.id === r.id).length, mine = toBuy.filter(it => r.i.some(([kk]) => kk === it.k));
+      if (!mine.length) continue;
+      cols.push('<section class="aisle dl-col"><div class="ah"><span class="dl-t"><span class="h3">' + esc(r.n) + '</span><span class="dl-s">' + mine.length + " article" + (mine.length > 1 ? "s" : "") + (n > 1 ? " · " + n + " repas" : "") + '</span></span></div><div class="items" tabindex="0" aria-label="' + esc(r.n) + '">' + mine.map(itemHTML).join("") + "</div></section>");
+    }
+  }
+  if (!cols.length) return h + '<div class="empty st"' + st(3) + ">" + mascot("art") + "<p>Tout est déjà au placard pour cette semaine.</p></div>";
+  return h + '<div class="dl-cols st"' + st(3) + ">" + cols.join("") + "</div>";
 }
 
 /* ═════════ Recettes ═════════ */

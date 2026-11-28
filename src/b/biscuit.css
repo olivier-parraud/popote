@@ -597,6 +597,31 @@ html[data-theme="dark"] .ringcard{background:var(--surface2)}
   .rgrid{grid-template-columns:repeat(4,minmax(0,1fr))}
   .favs{margin:0;padding:2px 0 6px}
 }
+/* Courses sur grand écran : rayons en colonnes, chaque colonne défile à la molette */
+.view.desk-list{max-width:1440px;height:100%;min-height:0;padding-bottom:calc(var(--safe-b) + 112px)}
+.dl-h{align-items:flex-end;flex-wrap:wrap}
+.dl-acts{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.dl-acts .btn{height:46px;font-size:14.5px;padding:0 18px}
+.dl-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.kpi{border-radius:20px;background:var(--surface);padding:14px 18px;display:flex;flex-direction:column;gap:6px;justify-content:space-between;min-width:0}
+.kpi .lab{font-size:13px;color:var(--muted)}
+.kpi .big{font-family:var(--f-head);font-size:30px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.05}
+.kpi .big small{font-size:17px;color:var(--muted);font-weight:700}
+.kpi.dark{background:#1A1A18;color:#fff} .kpi.dark .lab{color:#CFCDC5}
+html[data-theme="dark"] .kpi.dark{background:var(--surface2)}
+.kpi.ok{background:var(--green-tint)} .kpi.ok .lab{color:var(--green-text)} .kpi.ok .big{color:var(--green-ink)}
+.kpi.warn{background:var(--warn-tint)} .kpi.warn .lab,.kpi.warn .big{color:var(--warn-text)}
+.kpi .bar{height:6px}
+.dl-cols{flex:1 1 0;min-height:260px;display:flex;gap:14px;overflow-x:auto;overflow-y:hidden;align-items:flex-start;padding-bottom:6px;scroll-snap-type:x proximity;scrollbar-width:thin}
+.dl-col{flex:1 0 300px;max-width:400px;max-height:100%;display:flex;flex-direction:column;min-height:0;scroll-snap-align:start}
+.dl-col .ah{flex:none;align-items:flex-start}
+.dl-col .dl-t{display:flex;flex-direction:column;gap:1px;min-width:0}
+.dl-col .dl-t .h3{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dl-col .dl-s{font-size:12.5px;font-weight:600;color:var(--ink2)}
+.dl-col .items{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
+.dl-col .items:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+.dl-col .item:has(.rmb){gap:6px 10px;padding-left:12px}
+.dl-pantry{max-width:760px}
 @media (max-width:359px){
   :root{--gut:16px}
   .seg.sm button{font-size:12.5px}

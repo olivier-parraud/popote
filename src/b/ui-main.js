@@ -6,6 +6,7 @@ function cartSummary(){
   const bar = $("#cartBar"), c = $("#cartCount");
   if (bar) bar.style.width = (d.toBuy.length ? nDone/d.toBuy.length*100 : 0) + "%";
   if (c) c.textContent = nDone + " sur " + d.toBuy.length + " dans le chariot · " + d.recipes.length + " repas";
+  const cn = $("#cartN"); if (cn) cn.textContent = nDone;
   UI.badge = d.toBuy.length - nDone;
   const b = $('#tabbar .tab[data-tab="list"] .badge');
   if (b){ if (UI.badge){ b.textContent = UI.badge; b.classList.remove("bump"); void b.offsetWidth; b.classList.add("bump"); } else b.remove(); }
@@ -340,3 +341,9 @@ function start(){
 }
 start();
 window.__biscuit = {get S(){ return S; }, generateWeek, generateBatchWeek, weekTotal, minCostEstimate, buildList, RX:() => RX, I:() => I, render, go, GX, A, openCook, openRecipe, openStore, openTicket, ticketFromText};
+DESK.addEventListener("change", () => { if (UI.tab === "list") keepY(render); });
+document.addEventListener("wheel", e => {
+  const cols = e.target.closest && e.target.closest(".dl-cols"); if (!cols || e.target.closest(".dl-col .items")) return;
+  if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || cols.scrollWidth <= cols.clientWidth) return;
+  cols.scrollLeft += e.deltaY; e.preventDefault();
+}, {passive:false});
