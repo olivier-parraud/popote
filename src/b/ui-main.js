@@ -145,7 +145,17 @@ const A = {
     if (row && !document.documentElement.classList.contains("rm")){ row.style.height = row.offsetHeight + "px"; void row.offsetHeight; row.classList.add("out"); setTimeout(go, 240); } else go();
     toast((g ? g.n : "Article") + " retiré de la liste", IC.trash, {label:"Annuler", act:"lrestore", k});
   },
-  lrestore: el => { const k = el.dataset.k; if (S.week && S.week.removed){ delete S.week.removed[k]; save(); } buzz(6); toastHide(); keepY(render); },
+  lremoveaisle: el => {
+    if (!S.week) return;
+    const a = el.dataset.a, keys = listData().toBuy.filter(it => it.g.r === a).map(it => it.k);
+    if (!keys.length) return;
+    S.week.removed = S.week.removed || {};
+    keys.forEach(k => { S.week.removed[k] = 1; delete S.checked[k]; }); save(); buzz([8, 40, 8]);
+    const sec = el.closest(".aisle"), go = () => keepY(render);
+    if (sec && !document.documentElement.classList.contains("rm")){ sec.style.height = sec.offsetHeight + "px"; void sec.offsetHeight; sec.classList.add("out"); setTimeout(go, 260); } else go();
+    toast(RAYONS[a].n + " retiré (" + keys.length + ")", IC.trash, {label:"Annuler", act:"lrestore", k:keys.join(",")});
+  },
+  lrestore: el => { const ks = String(el.dataset.k || "").split(","); if (S.week && S.week.removed){ ks.forEach(k => delete S.week.removed[k]); save(); } buzz(6); toastHide(); keepY(render); },
   tobuy: el => { const k = el.dataset.k; if (S.toBuy[k]) delete S.toBuy[k]; else S.toBuy[k] = 1; save(); refreshPrices(); buzz(6); keepY(render); },
   editprice: el => openPrice(el.dataset.k),
   saveprice: el => {

@@ -306,11 +306,13 @@ html[data-theme="dark"] .total{background:var(--surface2)}
 .item .rmb svg{width:15px;height:15px}
 @media (hover:hover){.item .rmb:hover{color:var(--warn,#C2410C);background:var(--line)}}
 .item .rmb:active{color:var(--warn,#C2410C);background:var(--line)}
+.aisle .ah{gap:10px}
+.aisle .ah .rmb{width:28px;height:28px;margin:-4px -4px -4px -2px;border-radius:50%;display:grid;place-items:center;color:var(--faint);transition:color .2s,background-color .2s;flex:none}
+.aisle .ah .rmb svg{width:14px;height:14px}
+.aisle .ah .rmb:active{color:var(--warn);background:var(--line)}
+@media (hover:hover){.aisle .ah .rmb:hover{color:var(--warn);background:var(--line)}}
+.aisle.out{overflow:hidden;opacity:0;height:0!important;padding-block:0;margin-block:0;transition:height .26s var(--ease),opacity .18s,padding .26s var(--ease),margin .26s var(--ease)}
 .item.out{overflow:hidden;opacity:0;height:0!important;padding-block:0;transition:height .24s var(--ease),opacity .18s,padding .24s var(--ease)}
-.removed .items{background:transparent;border:1.5px dashed var(--line2)}
-.item.off{grid-template-columns:10px minmax(0,1fr) auto}
-.item.off .dot{width:8px;height:8px;border-radius:50%;background:var(--faint)}
-.item.off .nm{color:var(--muted)}
 .item .pr{font-weight:600;font-variant-numeric:tabular-nums;padding:6px 0 6px 8px;transition:color .25s}
 .item.done .nm{color:var(--faint)} .item.done .nm::after{width:100%} .item.done .pr{color:var(--faint)}
 .box{width:30px;height:30px;border-radius:50%;border:2.5px solid var(--line2);display:grid;place-items:center;color:#fff;transition:background-color .2s,border-color .2s;flex:none}

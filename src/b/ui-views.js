@@ -234,7 +234,7 @@ function viewList(){
   const s = store();
   let h = '<header class="vh st"' + st(0) + '><div class="t"><span class="sub">' + storeLogo(s, "sm") + esc(s.n) + (S.week ? " · " + listData().toBuy.length + " articles" : "") + '</span><h1 class="h1">Courses</h1></div><button class="iconb press" data-act="copylist" aria-label="Copier la liste">' + IC.copy + "</button></header>";
   if (!S.week) return h + emptyWeek();
-  const {recipes, toBuy, covered, staples, total, removed} = listData();
+  const {recipes, toBuy, covered, staples, total} = listData();
   const nDone = toBuy.filter(it => S.checked[it.k]).length, over = total > S.budget + 0.01;
   h += '<section class="total st"' + st(1) + ' aria-label="Total"><div class="sec-h" style="align-items:flex-end;padding:0"><div style="display:flex;flex-direction:column;gap:1px"><span class="lab">Total estimé</span><span class="big" id="listTotal" data-v="' + total.toFixed(2) + '">' + eur(total) + "</span></div>" +
     (over ? '<span class="tag warn">Dépasse de ' + eur(total - S.budget) + "</span>" : '<span class="tag green">Reste ' + eur(S.budget - total) + "</span>") +
@@ -246,7 +246,7 @@ function viewList(){
     h += '<div class="aisles">';
     for (const a of AISLE_ORDER){
       const list = toBuy.filter(it => it.g.r === a); if (!list.length) continue;
-      h += '<section class="aisle t-' + a + ' st"' + st(k++) + '><div class="ah"><span class="h3">' + RAYONS[a].n + '</span><span class="tnum">' + eur(list.reduce((s,it) => s + it.cost, 0)) + '</span></div><div class="items">' + list.map(itemHTML).join("") + "</div></section>";
+      h += '<section class="aisle t-' + a + ' st"' + st(k++) + '><div class="ah"><span class="h3">' + RAYONS[a].n + '</span><span class="tnum" style="margin-left:auto">' + eur(list.reduce((s,it) => s + it.cost, 0)) + '</span><button class="rmb press" data-act="lremoveaisle" data-a="' + a + '" aria-label="Retirer tout le rayon ' + esc(RAYONS[a].n) + '">' + IC.close + '</button></div><div class="items">' + list.map(itemHTML).join("") + "</div></section>";
     }
     h += "</div>";
     if (!toBuy.length) h += '<div class="empty">' + mascot("art") + "<p>Tout est déjà au placard pour cette semaine.</p></div>";
@@ -271,10 +271,7 @@ function viewList(){
     for (const it of covered) h += '<div class="item pantry">' + box(true) + '<span style="min-width:0;display:flex;flex-direction:column;gap:1px"><span class="nm">' + esc(it.g.n) + '</span><span class="q">' + qtyLabel(it.k, it.need) + ' pris dans ton stock</span></span><span class="state ok">Au placard</span></div>';
     h += "</div></div></section>";
   }
-  if (removed.length && UI.listMode !== "pantry"){
-    h += '<section class="aisle removed st"' + st(k++) + '><div class="ah"><span class="h3">Retirés de la liste</span><span class="muted" style="font-size:13px;font-weight:600">Pas comptés dans le total</span></div><div class="items">' +
-      removed.map(it => '<div class="item off" data-k="' + it.k + '"><span class="dot" aria-hidden="true"></span><span style="min-width:0;display:flex;flex-direction:column;gap:1px"><span class="nm">' + esc(it.g.n) + '</span><span class="q">' + qtyLabel(it.k, it.need) + " · " + eur(it.cost) + '</span></span><button class="btn sm tint press" data-act="lrestore" data-k="' + it.k + '">Remettre</button></div>').join("") + "</div></section>";
-  }
+
   h += '<div class="st" style="display:flex;flex-direction:column;gap:10px;margin-top:4px"' + st(k++) + ">" +
     (S.week.done ? '<div class="hint" style="background:var(--green-tint);color:var(--green-ink)">' + IC.check + '<span>Courses faites. Le reste des paquets est rangé dans ton placard pour la semaine prochaine.</span></div><button class="btn" data-act="undodone">Annuler « Courses faites »</button>'
                  : '<button class="btn primary block" data-act="done">' + IC.check + "Courses faites</button>") +
