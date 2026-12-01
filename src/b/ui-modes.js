@@ -28,7 +28,7 @@ function storeHTML(){
   if (A.length > 1) h += '<div class="adots" role="group" aria-label="Rayons">' + A.map((x, j) => { const ok = x.items.every(it => S.checked[it.k]); return '<button data-act="sgo" data-i="' + j + '"' + (j === st.i ? ' aria-current="true"' : "") + (ok ? ' class="ok"' : "") + ">" + (ok ? "✓ " : "") + esc(RAYONS[x.a].n.split(/[ ,&]/)[0]) + "</button>"; }).join("") + "</div>";
   const cur = A[st.i], todo = cur.items.filter(it => !S.checked[it.k]), got = cur.items.filter(it => S.checked[it.k]);
   h += '<section class="aislec t-' + cur.a + (st.dir > 0 ? " slide-in" : st.dir < 0 ? " slide-back" : "") + '" aria-label="Rayon en cours"><div class="ahd"><div style="display:flex;flex-direction:column;gap:1px;min-width:0"><span class="k">RAYON ' + (st.i + 1) + " SUR " + A.length + '</span><span class="n">' + esc(RAYONS[cur.a].n) + '</span></div><span class="c">' + (todo.length ? todo.length + " restant" + (todo.length > 1 ? "s" : "") : "Rayon terminé") + "</span></div>";
-  h += todo.map(it => '<button class="bigitem" data-act="scheck" data-k="' + it.k + '" aria-label="' + esc(it.g.n) + ' : dans le chariot">' + box(false) + '<span style="min-width:0;display:flex;flex-direction:column;gap:2px"><span class="nm">' + esc(it.g.n) + '</span><span class="q">' + qtyLabel(it.k, it.need) + (packLabel(it) ? " · " + packLabel(it) : "") + '</span></span><span class="pr">' + eur(it.cost) + "</span></button>").join("");
+  h += todo.map(it => '<button class="bigitem" data-act="scheck" data-k="' + it.k + '" aria-label="' + esc(it.g.n) + ' : dans le chariot">' + box(false) + '<span style="min-width:0;display:flex;flex-direction:column;gap:2px"><span class="nm">' + esc(it.g.n) + '</span><span class="q">' + buyLabel(it) + '</span></span><span class="pr">' + eur(it.cost) + "</span></button>").join("");
   if (!todo.length) h += '<div class="bigitem" style="justify-content:center;grid-template-columns:1fr;text-align:center;color:var(--green-text);font-weight:700">' + IC.check + " Tout est pris dans ce rayon</div>";
   h += "</section>";
   const inCart = all.filter(it => S.checked[it.k]);
@@ -317,7 +317,9 @@ function openWizard(){
   for (let i = 0; i < 7; i++){ const dt = dayDate(start, i); days.push({i, wd:dt.getDay(), dt, on: i < n && !off.has(dt.getDay())}); }
   if (!days.some(d => d.on)) days.forEach(d => d.on = true);
   WZ.step = 0; WZ.q = ""; WZ.f = "pick"; WZ.seed = (Math.random()*1e6)|0;
-  WZ.d = {people:S.people || 1, meals:{P:!!S.meals.P, M:!!S.meals.M, S:!!S.meals.S}, days, budget:S.budget, batch:!!(S.week && S.week.batch), want:[]};
+  rebuild();
+  const rest = {}; for (const x of freshRest()) rest[x.k] = x.at >= addDaysISO(start, -14);
+  WZ.d = {people:S.people || 1, meals:{P:!!S.meals.P, M:!!S.meals.M, S:!!S.meals.S}, days, budget:S.budget, batch:!!(S.week && S.week.batch), want:[], rest};
   if (SH.open) closeSheet();
   if (FULL.kind){ const el = $("#full"); el.className = "full wiz"; FULL.kind = "wiz"; el.innerHTML = wizHTML(); hydrate(); return; }
   openFull(wizHTML(), "wiz", "wiz");
@@ -353,7 +355,7 @@ function wizHTML(){
       d.days.map(x => '<button class="press" data-act="wzday" data-k="' + x.i + '" aria-pressed="' + x.on + '" aria-label="' + esc(cap(fmtDay(x.dt))) + " " + x.dt.getDate() + '"><small>' + esc(fmtDay(x.dt).slice(0, 3)) + "</small><b>" + x.dt.getDate() + "</b></button>").join("") +
       '</div><p class="wz-p sm">Décoche les jours où tu manges dehors.</p></div>';
   } else if (s === 2){
-    h += '<h1 class="wz-t">Des envies cette semaine ?</h1><p class="wz-p">Choisis les plats qui te font envie, je complète le reste. Tu peux aussi passer.</p>' +
+    h += '<h1 class="wz-t">Des envies cette semaine ?</h1><p class="wz-p">Choisis les plats qui te font envie, je complète le reste. Tu peux aussi passer.</p>' + wizRestHTML() +
       '<div id="wzsel">' + wizSelHTML() + '</div><div class="search">' + IC.search + '<label class="sr" for="wzq">Chercher un plat</label><input class="input" id="wzq" type="search" placeholder="Chercher un plat" value="' + esc(WZ.q) + '" data-in="wzq" autocomplete="off"></div>' +
       '<div class="chips wz-f" role="group" aria-label="Filtres">' + WZ_F.map(([k, n]) => '<button class="chip press" data-act="wzf" data-k="' + k + '" aria-pressed="' + (WZ.f === k) + '">' + n + "</button>").join("") + "</div>" +
       '<div id="wzlist">' + wizListHTML() + "</div>";
@@ -388,6 +390,14 @@ function wizListHTML(){
     return '<button class="pick wzp" data-act="wzwant" data-id="' + esc(r.id) + '" aria-pressed="' + on + '">' + photo(r, "") + '<span style="min-width:0;display:flex;flex-direction:column;gap:2px"><span class="n">' + esc(r.n) + '</span><span class="m">' + esc(timeLabel(r.t) + " · " + eur(r.cost) + " la part") + '</span></span><span class="wzc" aria-hidden="true">' + (on ? IC.check : "") + "</span></button>"; }).join("") + "</div>" +
     (!q && WZ.f === "pick" ? '<button class="btn ghost sm dice" data-act="wzreroll" style="align-self:center;margin-top:8px">' + IC.dice + "Autres idées</button>" : "");
 }
+/* Restes de la semaine d'avant : cochés = je les place en priorité ; décochés = je ne les ai plus */
+function wizRestHTML(){
+  const ks = Object.keys(WZ.d.rest || {}).filter(k => I[k] && S.stock[k] > 0); if (!ks.length) return "";
+  const age = k => Math.round((new Date(todayISO() + "T12:00:00") - new Date(S.fresh[k] + "T12:00:00"))/864e5);
+  const ago = k => { const n = age(k); return n <= 0 ? "d'aujourd'hui" : n === 1 ? "d'hier" : "d'il y a " + n + " jours"; };
+  return '<div class="wz-rest"><div class="wz-row"><b>' + IC.leftover + "Tes restes à recaser</b><span>" + ks.filter(k => WZ.d.rest[k]).length + " sur " + ks.length + '</span></div><p class="wz-p sm">Je les place dans tes plats en priorité. Décoche ceux que tu n\'as plus.</p><div class="wz-rl">' +
+    ks.map(k => '<button class="press" role="switch" data-act="wzrest" data-k="' + k + '" aria-checked="' + !!WZ.d.rest[k] + '"><span class="tx"><b>' + esc(restLabel(k, S.stock[k])) + "</b><small>Reste " + ago(k) + ((I[k].r === "vi" || I[k].r === "po") && age(k) >= 3 ? " · encore bon s'il est au congélateur" : "") + '</small></span><span class="wzc" aria-hidden="true">' + (WZ.d.rest[k] ? IC.check : "") + "</span></button>").join("") + "</div></div>";
+}
 function wizSelHTML(){
   const d = WZ.d, c = wizCounts();
   if (!d.want.length) return '<p class="wz-p sm">' + c.meals + " repas à remplir.</p>";
@@ -399,6 +409,7 @@ function wizGo(){
   const last = Math.max(...on.map(x => x.i));
   S.people = d.people; S.meals = {P:d.meals.P, M:d.meals.M, S:d.meals.S}; S.budget = d.budget;
   S.days = last + 1; S.offDays = d.days.filter(x => !x.on && x.i <= last).map(x => x.wd);
+  for (const k in d.rest || {}) if (!d.rest[k]){ delete S.stock[k]; delete S.fresh[k]; }
   if (d.batch) S.batchDays = Math.max(3, Math.min(7, on.length));
   save(); closeFull();
   const ok = d.batch ? generateBatchWeek(d.want) : generateWeek(null, d.want);

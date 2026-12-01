@@ -52,7 +52,7 @@ function openRecipe(id, opts){
   if (stt.from === "tonight"){
     const items = buildList([r], people, false).filter(it => !it.staple);
     h += '<section class="sec"><div class="sec-h"><h2 class="h2">Courses pour ' + people + '</h2><span class="r tnum">' + eur(items.reduce((s,it) => s + it.cost, 0)) + '</span></div><div class="aisle"><div class="items">' +
-      items.map(it => '<div class="item"><span></span><span style="min-width:0;display:flex;flex-direction:column"><span class="nm">' + esc(it.g.n) + '</span><span class="q">' + qtyLabel(it.k, it.need) + " · " + packLabel(it) + '</span></span><span class="pr">' + eur(it.cost) + "</span></div>").join("") +
+      items.map(it => '<div class="item"><span></span><span style="min-width:0;display:flex;flex-direction:column"><span class="nm">' + esc(it.g.n) + '</span><span class="q">' + buyLabel(it) + '</span></span><span class="pr">' + eur(it.cost) + "</span></div>").join("") +
       '</div></div><button class="btn block" data-act="copyone" data-id="' + esc(id) + '" data-p="' + people + '">' + IC.copy + "Copier cette liste</button></section>";
   }
   h += '<div class="chips"><a class="chip" href="' + videoURL(r.n) + '" target="_blank" rel="noopener">' + IC.video + 'Vidéos</a><a class="chip" href="https://www.marmiton.org/recettes/recherche.aspx?aqt=' + encodeURIComponent(r.n) + '" target="_blank" rel="noopener">' + IC.search + "Marmiton</a>" +
@@ -202,8 +202,8 @@ function openPriceList(){
 function openStockList(){
   const stock = Object.keys(S.stock).filter(k => I[k] && S.stock[k] > 0).sort((a,b) => I[a].n.localeCompare(I[b].n, "fr"));
   let h = phead("Mon stock", '<button class="btn sm" data-act="settings">Retour</button>') + '<div class="pbody">';
-  h += stock.length ? '<div class="group">' + stock.map(k => '<div class="row"><span class="grow"><span class="lbl">' + esc(I[k].n) + '</span></span><input class="input" type="number" min="0" step="any" value="' + Math.round(S.stock[k]*100)/100 + '" data-in="stock" data-k="' + k + '" aria-label="Quantité de ' + esc(I[k].n) + '" style="width:84px;height:38px;text-align:center"><span class="muted" style="width:24px">' + (I[k].u === "pc" ? "pc" : I[k].u) + '</span><button class="iconb sm" data-act="stockdel" data-k="' + k + '" aria-label="Retirer">' + IC.close + "</button></div>").join("") + "</div>"
-    : '<div class="empty">' + mascot("art") + "<p>Vide pour l'instant. Après « Courses faites », le reste des paquets (riz, pâtes…) est noté ici et déduit de la liste suivante.</p></div>";
+  h += stock.length ? '<div class="group">' + stock.map(k => '<div class="row"><span class="grow"><span class="lbl">' + esc(I[k].n) + '</span>' + (S.fresh[k] ? '<span class="sub2">Reste du ' + esc(fmtDM(new Date(S.fresh[k] + "T12:00:00"))) + " · " + restTip(I[k]) + "</span>" : "") + '</span><input class="input" type="number" min="0" step="any" value="' + Math.round(S.stock[k]*100)/100 + '" data-in="stock" data-k="' + k + '" aria-label="Quantité de ' + esc(I[k].n) + '" style="width:84px;height:38px;text-align:center"><span class="muted" style="width:24px">' + (I[k].u === "pc" ? "pc" : I[k].u) + '</span><button class="iconb sm" data-act="stockdel" data-k="' + k + '" aria-label="Retirer">' + IC.close + "</button></div>").join("") + "</div>"
+    : '<div class="empty">' + mascot("art") + "<p>Vide pour l'instant. Après « Courses faites », le reste des paquets (riz, pâtes…) est noté ici et déduit de la liste suivante, avec les gros restes frais (viande, herbes…) à recaser.</p></div>";
   openSheet(h + "</div>", {state:{kind:"stock"}, label:"Mon stock"});
 }
 
@@ -253,7 +253,7 @@ function listText(items, title){
   let t = title + "\n";
   for (const a of AISLE_ORDER){
     const l = items.filter(it => it.g.r === a && it.counted && it.buy > 1e-9 && !S.checked[it.k]); if (!l.length) continue;
-    t += "\n" + RAYONS[a].n.toUpperCase() + "\n" + l.map(it => "☐ " + it.g.n + " : " + qtyLabel(it.k, it.buy) + (packLabel(it) && !it.g.fl.includes("W") ? " (" + packLabel(it) + ")" : "")).join("\n") + "\n";
+    t += "\n" + RAYONS[a].n.toUpperCase() + "\n" + l.map(it => "☐ " + it.g.n + " : " + buyLabel(it)).join("\n") + "\n";
   }
   return t + "\nTotal estimé : " + eur(items.reduce((s,it) => s + (it.counted ? it.cost : 0), 0));
 }

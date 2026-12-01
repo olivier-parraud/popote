@@ -18,22 +18,20 @@ function regenWeek(){
   if (ok){ UI.enter = true; UI.lastTotal = null; UI.dirty = false; render(); SC().scrollTop = 0; toast("Nouvelle semaine prête"); buzz([8, 40, 8]); }
 }
 function doneShopping(){
-  const recipes = weekIdx().filter(i => i >= 0).map(i => RX[i]);
-  const items = buildList(recipes, S.people, true);
   S.week.stockBefore = JSON.parse(JSON.stringify(S.stock));
-  for (const it of items){
-    if (it.staple || (S.week.removed && S.week.removed[it.k])) continue;
-    const g = it.g;
-    if (!g.fl.includes("K")){ delete S.stock[it.k]; continue; }
-    let bought = 0;
-    if (it.buy > 1e-9) bought = g.fl.includes("W") ? (g.u === "pc" ? it.packs : it.buy) : it.packs * g.size;
-    const left = (S.stock[it.k] || 0) + bought - it.need;
-    if (left > 0.5) S.stock[it.k] = Math.round(left*100)/100; else delete S.stock[it.k];
-  }
+  S.week.freshBefore = JSON.parse(JSON.stringify(S.fresh));
+  const kept = settleShopping(false);
   S.week.done = true; save(); refreshPrices(); keepY(render);
   buzz([10, 50, 10]);
-  openConfirm("Courses faites !", "Bien joué. Le reste des paquets est rangé dans ton placard pour la semaine prochaine.<br><br>Tu veux scanner ton ticket pour mettre les prix à jour ?",
+  const rest = kept.length ? "<br><br>Il te reste " + esc(joinFr(kept.map(x => restLabel(x.k, x.q)))) + " : je " + (kept.length > 1 ? "les" : "le") + " garde de côté et je te " + (kept.length > 1 ? "les" : "le") + " recase dans ta prochaine semaine." : "";
+  openConfirm("Courses faites !", "Bien joué. Le reste des paquets est rangé dans ton placard pour la semaine prochaine." + rest + "<br><br>Tu veux scanner ton ticket pour mettre les prix à jour ?",
     '<button class="btn caramel block" data-act="ticket">' + IC.scan + 'Scanner mon ticket</button><button class="btn block" data-act="close">Plus tard</button>');
+}
+/* Message après un ajout ou un retrait : combien d'articles la liste gagne ou perd */
+function listDelta(before, msgOn, msgOff, on){
+  const n = listData().toBuy.length - before, a = Math.abs(n);
+  const tail = n ? " · " + a + " article" + (a > 1 ? "s" : "") + (n > 0 ? " en plus" : " en moins") : on ? " · déjà sur ta liste" : "";
+  toast((on ? msgOn : msgOff) + tail, on ? IC.list : IC.close);
 }
 function sheetRecipeRefresh(){ const st = sheetState; if (!st || st.kind !== "recipe") return; refreshSheet(() => openRecipe(st.rid, {slot:st.slot, people:st.people, from:st.from})); }
 
@@ -57,13 +55,15 @@ const A = {
     if (i >= 0) w.splice(i, 1); else { if (w.length >= wizCounts().meals){ toast("Tu as déjà un plat pour chaque repas"); return; } w.push(id); }
     buzz(5); wizWantRefresh(); },
   wzf: el => { WZ.f = el.dataset.k; WZ.q = ""; const q = $("#wzq"); if (q) q.value = ""; $$(".wz-f .chip").forEach(b => b.setAttribute("aria-pressed", b === el)); wizWantRefresh(); },
+  wzrest: el => { const k = el.dataset.k, on = !WZ.d.rest[k]; WZ.d.rest[k] = on; buzz(5); el.setAttribute("aria-checked", on); const c = el.querySelector(".wzc"); if (c) c.innerHTML = on ? IC.check : "";
+    const ks = Object.keys(WZ.d.rest).filter(x => I[x] && S.stock[x] > 0), n = $(".wz-rest .wz-row span"); if (n) n.textContent = ks.filter(x => WZ.d.rest[x]).length + " sur " + ks.length; },
   wzreroll: () => { WZ.seed++; buzz(5); wizWantRefresh(); },
   toweek: el => openToWeek(el.dataset.id),
-  rebuy: el => { const k = el.dataset.k, g = I[k]; S.stock[k] = 0; delete S.stock[k]; save(); buzz(8); UI.lastTotal = null; keepY(render); toast((g ? g.n : "Article") + " ajouté à ta liste", IC.list); },
-  rebuyall: () => { const c = listData().covered; c.forEach(it => delete S.stock[it.k]); save(); buzz([8, 30, 8]); UI.lastTotal = null; keepY(render); toast(c.length + " ingrédient" + (c.length > 1 ? "s ajoutés" : " ajouté") + " à ta liste", IC.list); },
-  slotlist: el => { const s = S.week && S.week.slots[+el.dataset.slot]; if (!s) return; s.inList = !s.inList; save(); buzz(s.inList ? [6, 30, 6] : 6);
-    const r = RBYID[s.id]; UI.lastTotal = null; keepY(render); toast(s.inList ? (r ? r.n : "Plat") + " ajouté aux courses" : "Retiré des courses", s.inList ? IC.list : IC.close); },
-  listall: el => { if (!S.week) return; const on = el.dataset.k === "1"; S.week.slots.forEach(s => s.inList = on); save(); buzz(8); UI.lastTotal = null; keepY(render); toast(on ? "Toute la semaine est dans tes courses" : "Liste de courses vidée", on ? IC.list : IC.close); },
+  rebuy: el => { const k = el.dataset.k, g = I[k]; delete S.stock[k]; delete S.fresh[k]; save(); buzz(8); UI.lastTotal = null; keepY(render); toast((g ? g.n : "Article") + " ajouté à ta liste", IC.list); },
+  rebuyall: () => { const c = listData().covered; c.forEach(it => { delete S.stock[it.k]; delete S.fresh[it.k]; }); save(); buzz([8, 30, 8]); UI.lastTotal = null; keepY(render); toast(c.length + " ingrédient" + (c.length > 1 ? "s ajoutés" : " ajouté") + " à ta liste", IC.list); },
+  slotlist: el => { const s = S.week && S.week.slots[+el.dataset.slot]; if (!s) return; const before = listData().toBuy.length; s.inList = !s.inList; save(); buzz(s.inList ? [6, 30, 6] : 6);
+    const r = RBYID[s.id], nm = r ? r.n : "Plat"; UI.lastTotal = null; keepY(render); listDelta(before, nm + " ajouté aux courses", nm + " retiré des courses", s.inList); },
+  listall: el => { if (!S.week) return; const on = el.dataset.k === "1", before = listData().toBuy.length; S.week.slots.forEach(s => s.inList = on); save(); buzz(8); UI.lastTotal = null; keepY(render); listDelta(before, "Toute la semaine est dans tes courses", "Liste de courses vidée", on); },
   toweekgo: el => { const slot = +el.dataset.slot, r = RBYID[el.dataset.id]; if (!r || !S.week) return; const s = S.week.slots[slot];
     s.id = r.id; S.week.minCost = null; delete S.skipped[slotKey(s)]; save(); closeSheet(); keepY(render); buzz(10);
     toast(r.n + " : " + fmtDay(dayDate(S.week.start, s.d)) + " " + MEALS[s.m].toLowerCase()); },
@@ -193,7 +193,7 @@ const A = {
   pricedel: el => { delete S.prices[el.dataset.k]; save(); refreshPrices(); if (sheetState && sheetState.kind === "prices") refreshSheet(openPriceList); else { closeSheet(); } keepY(render); },
   copylist: () => { if (!S.week) return; const d = listData(); copyText(listText(d.items, "Courses Biscuit · " + store().n), "Liste copiée"); },
   done: () => doneShopping(),
-  undodone: () => { if (S.week.stockBefore){ S.stock = S.week.stockBefore; delete S.week.stockBefore; } S.week.done = false; save(); refreshPrices(); keepY(render); },
+  undodone: () => { if (S.week.stockBefore){ S.stock = S.week.stockBefore; delete S.week.stockBefore; } if (S.week.freshBefore){ S.fresh = S.week.freshBefore; delete S.week.freshBefore; } S.week.done = false; save(); refreshPrices(); keepY(render); },
   "store-open": () => { if (!S.week) return; openStore(); },
   storeclose: () => { closeStore(); },
   storedone: () => { closeStore(); setTimeout(doneShopping, 380); },
@@ -244,7 +244,7 @@ const A = {
   smotion: el => { S.reduceMotion = !S.reduceMotion; el.setAttribute("aria-checked", S.reduceMotion); save(); applyTheme(); },
   pricesheet: () => openPriceList(),
   stocksheet: () => openStockList(),
-  stockdel: el => { delete S.stock[el.dataset.k]; save(); refreshPrices(); refreshSheet(openStockList); keepY(render); },
+  stockdel: el => { delete S.stock[el.dataset.k]; delete S.fresh[el.dataset.k]; save(); refreshPrices(); refreshSheet(openStockList); keepY(render); },
   backup: () => backupData(),
   restore: () => openRestore(),
   restorefile: () => { const f = $("#sheet #restoreFile"); if (f) f.click(); },
@@ -368,7 +368,7 @@ function start(){
   showSplash(() => { if (!S.onboarded) showOnboarding(); });
 }
 start();
-window.__biscuit = {get S(){ return S; }, generateWeek, generateBatchWeek, weekTotal, minCostEstimate, buildList, RX:() => RX, I:() => I, render, go, GX, A, openCook, openRecipe, openStore, openTicket, ticketFromText};
+window.__biscuit = {get S(){ return S; }, generateWeek, generateBatchWeek, weekTotal, minCostEstimate, buildList, listData, restItems, restLabel, buyLabel, freshRest, doneShopping, openWizard, RX:() => RX, I:() => I, render, go, GX, A, openCook, openRecipe, openStore, openTicket, ticketFromText};
 DESK.addEventListener("change", () => { if (UI.tab === "list") keepY(render); });
 document.addEventListener("wheel", e => {
   const cols = e.target.closest && e.target.closest(".dl-cols"); if (!cols || e.target.closest(".dl-col .items")) return;

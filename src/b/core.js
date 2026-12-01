@@ -27,7 +27,7 @@ let memCopy = null;
 const DEFAULT = () => ({
   v:1, onboarded:false, store:"leclerc", budget:50, people:1, meals:{P:false,M:true,S:true}, days:7,
   diet:"", allergies:[], cuisines:Object.keys(CUISINES),
-  week:null, history:[], favs:[], dislikes:[], custom:[], customIng:{}, prices:{}, stock:{}, toBuy:{}, checked:{}, batchDone:{}, batchDays:5,
+  week:null, history:[], favs:[], dislikes:[], custom:[], customIng:{}, prices:{}, stock:{}, fresh:{}, toBuy:{}, checked:{}, batchDone:{}, batchDays:5,
   tonight:{people:3, moods:["vite"]},
   times:{P:"08:00", M:"12:30", S:"19:30"}, theme:"auto", reduceMotion:false, skipped:{}, hints:{}, alias:{}, launches:0
 });
@@ -39,6 +39,10 @@ function loadState(){
   try { return Object.assign(DEFAULT(), JSON.parse(raw)); } catch(e) { return DEFAULT(); }
 }
 let S = loadState();
+/* Restes frais gardés de côté (S.fresh = date) : oubliés au bout de 3 semaines */
+const FRESH_MAX = 21;
+if (!S.fresh) S.fresh = {};
+for (const k in S.fresh) if (S.fresh[k] < addDaysISO(todayISO(), -FRESH_MAX)){ delete S.fresh[k]; delete S.stock[k]; }
 if (!S.cuisV2){ for (const k of NEW_CUISINES) if (!S.cuisines.includes(k)) S.cuisines.push(k); S.cuisV2 = 1; }
 function save(){
   const s = JSON.stringify(S); memCopy = s;
@@ -94,9 +98,11 @@ function refreshPrices(){
   });
   RX.forEach(r => r.cost = serving(r));
 }
+/* Vrac au poids : on achète un chiffre rond (10 g, 50 g ou 100 g près) */
+function roundW(q){ return q <= 1e-9 ? 0 : q < 100 ? Math.ceil(q/10 - 1e-6)*10 : q < 1000 ? Math.ceil(q/50 - 1e-6)*50 : Math.ceil(q/100 - 1e-6)*100; }
 function buyCost(i, buy){
   if (buy <= 1e-9) return 0;
-  if (ISW[i]) return ISPC[i] ? Math.max(1, Math.ceil(buy - 0.05)) * PP[i] : buy * UP[i];
+  if (ISW[i]) return ISPC[i] ? Math.max(1, Math.ceil(buy - 0.05)) * PP[i] : roundW(buy) * UP[i];
   return Math.max(1, Math.ceil(buy / SZ[i] - 0.08)) * PP[i];
 }
 
@@ -123,7 +129,7 @@ function optimize(o){
   const nMain = mains.length;
   const cKeys = Object.keys(CUISINES);
   const capC = Math.max(2, Math.ceil(nMain*0.35)), capP = Math.max(2, Math.ceil(nMain*0.3));
-  const cnt = new Map();
+  const cnt = new Map(), RB = costOnly ? null : o.rest || null;
   function energy(ids){
     const C = totalFor(ids, people, true);
     let E = costOnly ? C : 0.06*C;
@@ -146,6 +152,7 @@ function optimize(o){
     }
     for (const k of cKeys) if ((cc[k]||0) > capC) V += 2*((cc[k]) - capC);
     for (const k of PROTS) if ((pc[k]||0) > capP) V += 2*((pc[k]) - capP);
+    if (RB) V -= RB(ids);
     for (const id of ids){
       const r = RX[id]; const w = recent[r.id];
       if (w) V += [0, 12, 8, 5, 3.5, 2.2, 2, 1.8, 1.6, 1.4][w] || 1.2;
@@ -254,10 +261,13 @@ function generateWeek(keepIds, wantIds){
   for (const m of ["P","M","S"]) pools[m] = poolFor(m);
   for (const s of slots) if (!pools[s.m].length){ toast("Aucune recette ne correspond à tes filtres pour le repas du " + MEALS[s.m].toLowerCase() + "."); return false; }
   const old = S.week;
+  if (old && !old.done && old.start < addDaysISO(todayISO(), -4) && Object.keys(S.checked).length){ settleShopping(true); rebuild(); }
   if (old && (old.done || old.start < addDaysISO(todayISO(), -4))) pushHistory(old);
+  const rs = restScorer(S.people), rest = freshRest();
   const locked = keepIds ? slots.map((s,i) => keepIds[i] != null ? keepIds[i] : null) : wantIds && wantIds.length ? assignWants(slots, wantIds) : [];
-  const res = optimize({slots, pools, budget:S.budget, people:S.people, recent:recentMap(true), recentN:recentCount(), favs:S.favs, locked});
+  const res = optimize({slots, pools, budget:S.budget, people:S.people, recent:recentMap(true), recentN:recentCount(), favs:S.favs, locked, rest:rs});
   S.week = {start: todayISO(), days: S.days, slots: slots.map((s,i) => ({d:s.d, m:s.m, id:RX[res.ids[i]].id})), done:false, minCost:null, pick:true};
+  if (rest.length) S.week.rest = Object.fromEntries(rest.map(x => [x.k, x.q]));
   if (res.cost > S.budget + 0.01){
     const r2 = optimize({slots, pools, budget:S.budget, people:S.people, costOnly:true, locked});
     S.week.minCost = Math.min(res.cost, r2.cost);
@@ -277,23 +287,24 @@ function weekIdx(){ return S.week ? S.week.slots.map(s => RBYID[s.id] ? RBYID[s.
 function weekTotal(){ return totalFor(weekIdx(), S.people, true); }
 
 /* ════════════ Liste de courses ════════════ */
-function buildList(recipes, people, useStock){
-  const need = {};
+function buildList(recipes, people, useStock, stock){
+  const need = {}, stk = stock || S.stock;
   for (const r of recipes) for (const [k,q] of r.i) need[k] = (need[k]||0) + q*people;
   const items = [];
   for (const k in need){
     if (I[k].fl.includes("Z")) continue;
     const g = I[k], i = IIDX[k];
     const staple = g.fl.includes("S");
-    const have = useStock ? (S.stock[k]||0) : 0;
+    const have = useStock ? (stk[k]||0) : 0;
     const buy = Math.max(0, need[k] - have);
     const cost = buyCost(i, buy);
-    let packs = 0;
+    let packs = 0, bq = 0;
     if (buy > 1e-9){
-      if (ISW[i]) packs = ISPC[i] ? Math.max(1, Math.ceil(buy - 0.05)) : buy/g.size;
-      else packs = Math.max(1, Math.ceil(buy/g.size - 0.08));
+      if (ISW[i]){ bq = ISPC[i] ? Math.max(1, Math.ceil(buy - 0.05)) : roundW(buy); packs = ISPC[i] ? bq : bq/g.size; }
+      else { packs = Math.max(1, Math.ceil(buy/g.size - 0.08)); bq = packs*g.size; }
     }
-    items.push({k, g, need:need[k], have:Math.min(have, need[k]), buy, packs, cost, staple, counted: !staple || !!S.toBuy[k]});
+    /* bq : quantité réellement achetée · left : ce qu'il restera des paquets une fois les recettes faites */
+    items.push({k, g, need:need[k], have:Math.min(have, need[k]), buy, packs, bq, left:Math.max(0, bq - buy), cost, staple, counted: !staple || !!S.toBuy[k]});
   }
   items.sort((a,b) => a.g.n.localeCompare(b.g.n, "fr"));
   return items;
@@ -346,11 +357,95 @@ function sizeLabel(g){
   if (g.u === "ml") return g.size >= 1000 ? (g.size/1000) + " L" : (g.size/10) + " cl";
   return g.size >= 1000 ? (g.size/1000).toLocaleString("fr-FR") + " kg" : g.size + " g";
 }
-function packLabel(it){
-  const g = it.g;
+/* Ce qu'on met dans le chariot, arrondi : « 4 oignons », « 2 bottes », « 2 × 500 g », « 1,2 kg » */
+const PACKN = {ail:"tête", oeuf:"boîte"};
+function nounOf(g){ return g.lab || g.n.split(/[ (]/)[0].toLowerCase(); }
+function wLabel(g, q){ return g.u === "ml" ? (q >= 1000 ? num(q/1000) + " L" : q >= 100 ? num(q/10) + " cl" : q + " ml") : q >= 1000 ? num(q/1000) + " kg" : q + " g"; }
+function buyLabel(it){
+  const g = it.g, n = it.packs;
   if (it.buy <= 1e-9) return "";
-  if (g.fl.includes("W")) return g.u === "pc" ? it.packs + (it.packs > 1 ? " pièces" : " pièce") : "au poids";
-  return it.packs + " × " + sizeLabel(g);
+  if (g.fl.includes("W")) return g.u === "pc" ? n + " " + plural(nounOf(g), n) : wLabel(g, it.bq);
+  if (g.u === "pc"){
+    if (g.size > 1){ const b = PACKN[it.k]; return n + " " + plural(b || "paquet", n) + (b === "tête" ? "" : " de " + g.size); }
+    return n + " " + plural(nounOf(g), n);
+  }
+  return n > 1 ? n + " × " + sizeLabel(g) : sizeLabel(g);
+}
+
+/* ════════════ Restes ════════════ */
+/* Frais = ce qui s'abîme vite : rayons frais seulement (les boîtes et l'épicerie se gardent fermées) */
+const FRESH_AISLES = new Set(["fl","vi","po","cr","bo"]);
+function isFresh(g){ return !!g && FRESH_AISLES.has(g.r) && !g.fl.includes("K") && !g.fl.includes("S"); }
+/* Reste important : un vrai morceau de viande ou de poisson, ou un gros bout de paquet qui vaut au moins 1 € */
+function isBigRest(k, q){
+  const g = I[k]; if (!isFresh(g) || !(q > 1e-6)) return false;
+  const v = q*UP[IIDX[k]];
+  if (g.r === "vi" || g.r === "po") return q >= 150 && v >= 1.5;
+  if (g.u === "pc") return !g.fl.includes("W") && q >= (g.size > 1 ? g.size/2 : 0.5) - 1e-6 && v >= 1;
+  return q >= g.size*0.3 && v >= 1;
+}
+const lowFirst = s => s.charAt(0).toLowerCase() + s.slice(1);
+/* « de » ou « d' » : pas d'élision devant le h aspiré (haricots, hauts de cuisse…) ni devant yaourt */
+const deFr = s => (/^([aeiouâàéèêëîïôœû]|hui|herb)/i.test(s) ? "d'" : "de ") + s;
+function restLabel(k, q){
+  const g = I[k], nm = lowFirst(g.n);
+  if (g.u === "pc"){
+    const f = frac(q), w = nounOf(g);
+    if (!g.lab) return f + " " + plural(w, q);
+    const first = nm.split(/[ (]/)[0];
+    if (normW(first).startsWith(normW(g.lab))) return f + " " + plural(g.lab, q) + nm.slice(first.length);
+    return f + " " + plural(g.lab, q) + " " + deFr(nm);
+  }
+  return qtyLabel(k, q) + " " + deFr(nm);
+}
+function restTip(g){
+  if (g.r === "vi" || g.r === "po") return "à congeler ou à réutiliser";
+  if (g.lab === "botte") return "à hacher et congeler dans un peu d'huile";
+  if (g.r === "bo") return "à congeler";
+  if (g.r === "cr") return "à finir dans la semaine";
+  if (g.r === "fl") return "à garder au frais";
+  return "à garder au frais une fois ouvert";
+}
+const shortIng = k => lowFirst(I[k].n).split(/ à | \(|,/)[0];
+const joinFr = a => a.length > 1 ? a.slice(0, -1).join(", ") + " et " + a[a.length - 1] : (a[0] || "");
+/* Restes frais encore bons, du plus cher au moins cher */
+function freshRest(){
+  const out = [], lim = addDaysISO(todayISO(), -FRESH_MAX);
+  for (const k in S.fresh){ const q = S.stock[k]; if (!I[k] || !(q > 0) || S.fresh[k] < lim) continue;
+    const i = IIDX[k], v = q*UP[i]; out.push({k, i, q, v, at:S.fresh[k], w:Math.min(10, 4 + 0.6*v)}); }
+  return out.sort((a, b) => b.v - a.v);
+}
+/* Bonus pour l'optimiseur : plus un plat finit un reste, mieux il est noté */
+function restScorer(people){
+  const rest = freshRest(); if (!rest.length) return null;
+  const pos = new Map(rest.map((x, j) => [x.i, j]));
+  const RL = RX.map(r => { const a = []; for (const [i, q] of r.ix){ const j = pos.get(i); if (j != null) a.push(j, q*people); } return a.length ? a : null; });
+  const used = new Float64Array(rest.length);
+  return ids => {
+    used.fill(0);
+    for (const id of ids){ if (id < 0) continue; const a = RL[id]; if (a) for (let t = 0; t < a.length; t += 2) used[a[t]] += a[t+1]; }
+    let b = 0; for (let j = 0; j < rest.length; j++) b += rest[j].w * Math.min(1, used[j]/rest[j].q);
+    return b;
+  };
+}
+/* Après les courses : le reste des paquets va au placard ; les gros restes frais sont gardés de côté, datés, pour être recasés.
+   onlyChecked : seulement ce qui est passé dans le chariot (semaine terminée sans « Courses faites »). */
+function settleShopping(onlyChecked){
+  const w = S.week; if (!w) return [];
+  const recipes = w.slots.filter(inList).map(s => RBYID[s.id]).filter(Boolean);
+  const kept = [], today = todayISO();
+  for (const it of buildList(recipes, S.people, true)){
+    if (it.staple || (w.removed && w.removed[it.k])) continue;
+    if (onlyChecked && !S.checked[it.k]) continue;
+    const k = it.k, left = (S.stock[k] || 0) + it.bq - it.need;
+    if (!it.g.fl.includes("K")){
+      if (isBigRest(k, left)){ S.stock[k] = Math.round(left*100)/100; if (!S.fresh[k] || it.bq > 0) S.fresh[k] = today; kept.push({k, q:left}); }
+      else { delete S.stock[k]; delete S.fresh[k]; }
+      continue;
+    }
+    if (left > 0.5) S.stock[k] = Math.round(left*100)/100; else delete S.stock[k];
+  }
+  return kept;
 }
 function priceBasis(g){
   if (g.fl.includes("W")) return g.u === "pc" ? "la pièce" : (g.u === "g" ? "le kilo" : "le litre");
@@ -663,12 +758,14 @@ function generateBatchWeek(keep){
   const K = Math.max(2, Math.min(6, Math.round(n/3), cand.length));
   const counts = Array.from({length:K}, (_, j) => Math.floor(n/K) + (j < n % K ? 1 : 0));
   const keepIds = (keep || []).map(r => r && (r.id || r)); const fixed = cand.filter(r => keepIds.includes(r.id)).sort((a,b) => keepIds.indexOf(a.id) - keepIds.indexOf(b.id)).slice(0, K);
-  const recent = recentMap(true), favs = new Set(S.favs);
+  const old0 = S.week;
+  if (old0 && !old0.done && old0.start < addDaysISO(todayISO(), -4) && Object.keys(S.checked).length){ settleShopping(true); rebuild(); }
+  const recent = recentMap(true), favs = new Set(S.favs), rs = restScorer(S.people), rest = freshRest();
   const pref = {}; cand.forEach(r => pref[r.id] = Math.random());
   function score(set){
     const ids = []; set.forEach((r, j) => { for (let c = 0; c < counts[j]; c++) ids.push(r.idx); });
     const C = totalFor(ids, S.people, true);
-    let E = 0.3*C + (C > S.budget ? 8*(C - S.budget) + 5 : 0);
+    let E = 0.3*C + (C > S.budget ? 8*(C - S.budget) + 5 : 0) - (rs ? rs(ids) : 0);
     const cu = {}, pt = {};
     for (const r of set){ cu[r.c] = (cu[r.c]||0) + 1; pt[r.prot] = (pt[r.prot]||0) + 1; if (recent[r.id] && !fixed.includes(r)) E += 3; if (favs.has(r.id)) E -= 1; E -= 2*pref[r.id]; if (!batchInfo(r).freeze) E += 0.6; }
     for (const k in cu) if (cu[k] > 1) E += 2.5*(cu[k]-1);
@@ -690,6 +787,7 @@ function generateBatchWeek(keep){
   const old = S.week;
   if (old && (old.done || old.start < addDaysISO(todayISO(), -4))) pushHistory(old);
   fillBatchWeek(best, counts, slots);
+  if (rest.length && S.week) S.week.rest = Object.fromEntries(rest.map(x => [x.k, x.q]));
   return true;
 }
 // Répartit les plats sur les repas : ceux qui se congèlent mal en début de semaine, jamais deux fois de suite

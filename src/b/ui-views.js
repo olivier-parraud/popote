@@ -182,8 +182,16 @@ function viewWeek(){
     h += '<div class="listbar st"' + st(3) + '><span class="ic">' + IC.list + '</span><span class="tx"><b>' + (nIn ? nIn + " plat" + (nIn > 1 ? "s" : "") + " sur " + nAll + " dans tes courses" : "Ta liste de courses est vide") + "</b><small>" +
       (nIn ? "Ajoute ou retire chaque plat ci-dessous." : "Ajoute les plats que tu veux acheter, un par un ou tous d'un coup.") + '</small></span><button class="btn sm ' + (nIn < nAll ? "primary" : "") + ' press" data-act="listall" data-k="' + (nIn < nAll ? 1 : 0) + '">' + (nIn < nAll ? "Tout ajouter" : "Tout retirer") + "</button></div>";
   }
+  const restK = w.rest ? Object.keys(w.rest).filter(k => I[k]) : [];
+  if (restK.length){
+    const uses = restK.map(k => { const s = w.slots.find(x => RBYID[x.id] && RBYID[x.id].i.some(([kk]) => kk === k)); return {k, s}; });
+    const ok = uses.filter(x => x.s), miss = uses.filter(x => !x.s);
+    h += '<div class="hint rest st"' + st(w.batch ? 4 : 3) + ">" + IC.leftover + "<span><b>" + (ok.length ? "Tes restes sont recasés" : "Tes restes n'ont pas trouvé de plat") + "</b>" +
+      (ok.length ? " : " + esc(joinFr(ok.map(x => lowFirst(I[x.k].n) + " → " + RBYID[x.s.id].n + " (" + fmtDay(dayDate(w.start, x.s.d)).slice(0, 3) + ".)"))) + "." : "") +
+      (miss.length ? (ok.length ? " Pas de plat pour " : " cette semaine : ") + esc(joinFr(miss.map(x => lowFirst(I[x.k].n)))) + "." : "") + "</span></div>";
+  }
   h += '<div class="weekgrid">';
-  let k = w.batch ? 6 : 3;
+  let k = w.batch ? 6 : 4;
   const ti = todayIndex();
   for (let d = 0; d < w.days; d++){
     const date = dayDate(w.start, d), sl = w.slots.map((s, i) => ({...s, i})).filter(s => s.d === d);
@@ -194,8 +202,9 @@ function viewWeek(){
       const r = RBYID[s.id]; if (!r) continue;
       const past = slotPast(s), skipped = S.skipped[slotKey(s)];
       const kk = MEALS[s.m] + " · " + (past ? (skipped ? "pas mangé" : "mangé") : timeLabel(r.t));
+      const rk = restK.find(x => r.i.some(([kk2]) => kk2 === x));
       h += '<div class="meal' + (past ? " past" : "") + '" data-pop="' + s.i + '" role="button" tabindex="0" data-act="open" data-id="' + esc(r.id) + '" data-slot="' + s.i + '">' + photo(r, "thumb") +
-        '<span style="min-width:0;display:flex;flex-direction:column;gap:2px"><span class="k">' + kk + '</span><span class="n">' + esc(r.n) + '</span></span><span class="side"><span class="p">' + eur(r.cost*S.people) + "</span>" +
+        '<span style="min-width:0;display:flex;flex-direction:column;gap:2px"><span class="k">' + kk + (rk ? '<span class="rtag">' + IC.leftover + "reste " + esc(deFr(shortIng(rk))) + "</span>" : "") + '</span><span class="n">' + esc(r.n) + '</span></span><span class="side"><span class="p">' + eur(r.cost*S.people) + "</span>" +
         (w.batch && s.m !== "P" ? "" : '<button class="swapb" data-act="swap" data-slot="' + s.i + '" aria-label="Changer ' + esc(r.n) + '">' + IC.swap + "</button>") + "</span>" +
         (w.pick && !w.batch ? '<button class="addl press" data-act="slotlist" data-slot="' + s.i + '" aria-pressed="' + !!s.inList + '">' + (s.inList ? IC.check + "Dans les courses" : IC.plus + "Ajouter aux courses") + "</button>" : "") + "</div>";
     }
@@ -231,7 +240,17 @@ function inList(s){ return !S.week || !S.week.pick || S.week.batch || !!s.inList
 function coveredHTML(covered, stl){
   return '<section class="aisle covered st"' + (stl || "") + '><div class="ah"><span class="dl-t"><span class="h3">Déjà dans ton placard</span><span class="dl-s">Pas comptés dans le total. Il te manque quelque chose ? Touche « À acheter ».</span></span>' +
     '<button class="btn sm press" data-act="rebuyall">Tout acheter</button></div><div class="items">' +
-    covered.map(it => '<div class="item cov"><span class="dot" aria-hidden="true"></span><span style="min-width:0;display:flex;flex-direction:column;gap:1px"><span class="nm">' + esc(it.g.n) + '</span><span class="q">' + qtyLabel(it.k, it.need) + ' pris dans ton placard</span></span><button class="btn sm tint press" data-act="rebuy" data-k="' + it.k + '">À acheter</button></div>').join("") + "</div></section>";
+    covered.map(it => '<div class="item cov"><span class="dot" aria-hidden="true"></span><span style="min-width:0;display:flex;flex-direction:column;gap:1px"><span class="nm">' + esc(it.g.n) + '</span><span class="q">' + qtyLabel(it.k, it.need) + (S.fresh[it.k] ? " pris dans tes restes" : " pris dans ton placard") + '</span></span><button class="btn sm tint press" data-act="rebuy" data-k="' + it.k + '">À acheter</button></div>').join("") + "</div></section>";
+}
+/* Les paquets sont plus gros que les recettes : ce qu'il restera, et quoi en faire */
+function restItems(toBuy){ return toBuy.filter(it => isBigRest(it.k, it.left)).sort((a, b) => b.left*UP[IIDX[b.k]] - a.left*UP[IIDX[a.k]]); }
+function restHTML(toBuy, stl){
+  const L = restItems(toBuy); if (!L.length) return "";
+  const v = L.reduce((s, it) => s + it.left*UP[IIDX[it.k]], 0), done = S.week && S.week.done;
+  return '<section class="aisle covered rest st"' + (stl || "") + '><div class="ah"><span class="rico" aria-hidden="true">' + IC.leftover + '</span><span class="dl-t"><span class="h3">Il te restera</span><span class="dl-s">' +
+    (done ? "Gardé de côté : je te " + (L.length > 1 ? "les" : "le") + " recase dans ta prochaine semaine." : "Les paquets sont plus gros que tes recettes. Après « Courses faites », je te " + (L.length > 1 ? "les" : "le") + " recase dans ta semaine suivante.") +
+    '</span></span><span class="tnum rv">≈ ' + eur(v) + '</span></div><div class="items">' +
+    L.map(it => '<div class="item cov rst"><span class="dot" aria-hidden="true"></span><span style="min-width:0;display:flex;flex-direction:column;gap:1px"><span class="nm">' + esc(restLabel(it.k, it.left)) + '</span><span class="q">' + restTip(it.g) + "</span></span></div>").join("") + "</div></section>";
 }
 function listEmpty(){
   if (S.week && S.week.pick && !S.week.batch && !S.week.slots.some(s => s.inList))
@@ -241,14 +260,16 @@ function listEmpty(){
 }
 function listData(){
   const recipes = S.week ? S.week.slots.filter(inList).map(s => RBYID[s.id]).filter(Boolean) : [];
-  const all = buildList(recipes, S.people, true), rm = (S.week && S.week.removed) || {};
+  /* Après « Courses faites », la liste reste celle d'avant les courses (le placard a déjà reçu les restes) */
+  const stk = S.week && S.week.done && S.week.stockBefore ? S.week.stockBefore : S.stock;
+  const all = buildList(recipes, S.people, true, stk), rm = (S.week && S.week.removed) || {};
   const items = all.filter(it => it.staple || !rm[it.k]);
   return {recipes, items, all, removed:all.filter(it => !it.staple && rm[it.k]), toBuy:items.filter(it => !it.staple && it.buy > 1e-9), covered:items.filter(it => !it.staple && it.buy <= 1e-9), staples:items.filter(it => it.staple), total:items.reduce((s,it) => s + (it.counted ? it.cost : 0), 0)};
 }
 function itemHTML(it){
   const done = !!S.checked[it.k];
   return '<div class="item' + (done ? " done" : "") + '" data-k="' + it.k + '"><button class="press" data-act="check" data-k="' + it.k + '" aria-pressed="' + done + '" aria-label="' + esc(it.g.n) + ' dans le chariot" style="display:grid">' + box(false) + "</button>" +
-    '<button data-act="check" data-k="' + it.k + '" tabindex="-1" style="min-width:0;display:flex;flex-direction:column;gap:1px;text-align:left"><span class="nm">' + esc(it.g.n) + '</span><span class="q">' + qtyLabel(it.k, it.need) + (packLabel(it) ? " · " + packLabel(it) : "") + (it.have > 0 ? " · <b>" + qtyLabel(it.k, it.have) + " au placard</b>" : "") + "</span></button>" +
+    '<button data-act="check" data-k="' + it.k + '" tabindex="-1" style="min-width:0;display:flex;flex-direction:column;gap:1px;text-align:left"><span class="nm">' + esc(it.g.n) + '</span><span class="q">' + buyLabel(it) + (it.have > 0 ? " · <b>" + qtyLabel(it.k, it.have) + " au placard</b>" : "") + (isBigRest(it.k, it.left) ? ' · <span class="rl">reste ' + qtyLabel(it.k, it.left) + "</span>" : "") + "</span></button>" +
     '<button class="pr" data-act="editprice" data-k="' + it.k + '" aria-label="Modifier le prix de ' + esc(it.g.n) + '">' + eur(it.cost) + "</button>" +
     '<button class="rmb press" data-act="lremove" data-k="' + it.k + '" aria-label="Retirer ' + esc(it.g.n) + ' de la liste">' + IC.close + "</button></div>";
 }
@@ -273,6 +294,7 @@ function viewList(){
     }
     h += "</div>";
     if (!toBuy.length) h += listEmpty();
+    h += restHTML(toBuy, st(k++));
     if (covered.length) h += coveredHTML(covered, st(k++));
   } else if (UI.listMode === "dish"){
     const seen = new Set();
@@ -296,6 +318,7 @@ function viewList(){
     h += "</div></div></section>";
   }
 
+  if (UI.listMode === "dish") h += restHTML(toBuy, st(k++));
   if (UI.listMode === "dish" && covered.length) h += coveredHTML(covered, st(k++));
   if (!toBuy.length && !S.week.done && UI.listMode !== "pantry") return h;
   h += '<div class="st" style="display:flex;flex-direction:column;gap:10px;margin-top:4px"' + st(k++) + ">" +
@@ -358,7 +381,8 @@ function viewListDesk(){
   if (S.week.done) h += '<div class="hint st" style="background:var(--green-tint);color:var(--green-ink)"' + st(2) + ">" + IC.check + "<span>Courses faites. Le reste des paquets est rangé dans ton placard pour la semaine prochaine.</span></div>";
   if (covered.length && toBuy.length && UI.listMode !== "pantry") h += '<div class="hint st covhint"' + st(2) + ">" + IC.boxes + "<span>" + covered.length + " ingrédient" + (covered.length > 1 ? "s" : "") + " de tes plats " + (covered.length > 1 ? "sont" : "est") + ' déjà dans ton placard : ' + esc(covered.slice(0, 4).map(it => it.g.n).join(", ")) + (covered.length > 4 ? "…" : "") + '.</span><button class="btn sm press" data-act="rebuyall">Les acheter quand même</button></div>';
   if (UI.listMode === "pantry") return h + '<section class="sec st dl-pantry"' + st(3) + ">" + pantryHTML(staples, covered) + "</section>";
-  if (UI.listMode === "aisle") return h + storeMapHTML(toBuy);
+  const rh = restHTML(toBuy, st(4));
+  if (UI.listMode === "aisle") return h + storeMapHTML(toBuy) + (rh ? '<div class="dl-pantry dl-rest">' + rh + "</div>" : "");
   const cols = [];
   const seen = new Set();
   for (const r of recipes){
@@ -368,7 +392,7 @@ function viewListDesk(){
     cols.push('<section class="aisle dl-col"><div class="ah"><span class="dl-t"><span class="h3">' + esc(r.n) + '</span><span class="dl-s">' + mine.length + " article" + (mine.length > 1 ? "s" : "") + (n > 1 ? " · " + n + " repas" : "") + '</span></span></div><div class="items" tabindex="0" aria-label="' + esc(r.n) + '">' + mine.map(itemHTML).join("") + "</div></section>");
   }
   if (!cols.length) return h + '<div class="st"' + st(3) + ">" + listEmpty() + "</div>";
-  return h + '<div class="dl-cols st"' + st(3) + ">" + cols.join("") + "</div>";
+  return h + '<div class="dl-cols st"' + st(3) + ">" + cols.join("") + "</div>" + (rh ? '<div class="dl-pantry dl-rest">' + rh + "</div>" : "");
 }
 
 /* ═════════ Recettes ═════════ */

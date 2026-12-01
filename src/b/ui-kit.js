@@ -13,6 +13,7 @@ const IC = {
   list:P('<path d="M3 4h2.2l2.3 11h10.2l2.1-8H6.4"/><circle cx="9" cy="19.5" r="1"/><circle cx="17" cy="19.5" r="1"/>'),
   book:P('<path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5zM5 19.5A1.5 1.5 0 0 0 6.5 21H19M9 7.5h6M9 11h4"/>'),
   settings:P('<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>'),
+  leftover:P('<path d="M5.2 10.5h13.6l-1 7.7a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8zM3.5 7.5h17v3h-17zM10 7.5V5h4v2.5"/>'),
   swap:P('<path d="M4 8h13l-3.5-3.5M20 16H7l3.5 3.5"/>'),
   refresh:P('<path d="M20 11a8 8 0 0 0-14.6-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.6 4.5L20 16M20 20v-4h-4"/>'),
   dice:P('<rect x="3.5" y="3.5" width="17" height="17" rx="4.5"/><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1.2" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1.2" fill="currentColor"/>'),
