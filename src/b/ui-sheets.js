@@ -56,11 +56,24 @@ function openRecipe(id, opts){
       '</div></div><button class="btn block" data-act="copyone" data-id="' + esc(id) + '" data-p="' + people + '">' + IC.copy + "Copier cette liste</button></section>";
   }
   h += '<div class="chips"><a class="chip" href="' + videoURL(r.n) + '" target="_blank" rel="noopener">' + IC.video + 'Vidéos</a><a class="chip" href="https://www.marmiton.org/recettes/recherche.aspx?aqt=' + encodeURIComponent(r.n) + '" target="_blank" rel="noopener">' + IC.search + "Marmiton</a>" +
+    (S.week && opts.slot == null && !S.week.batch ? '<button class="chip" data-act="toweek" data-id="' + esc(id) + '">' + IC.week + "Mettre dans ma semaine</button>" : "") +
     '<button class="chip" data-act="dislike" data-id="' + esc(id) + '">' + IC.thumbsdown + (hid ? "Reproposer ce plat" : "Ne plus proposer") + "</button>" + (r.custom ? '<button class="chip" data-act="editrecipe" data-id="' + esc(id) + '">' + IC.edit + "Modifier</button>" : "") + "</div><div style=\"height:8px\"></div></div>";
   h += '<div class="pfoot"><button class="btn primary" style="flex:1" data-act="cook" data-id="' + esc(id) + '"' + (opts.slot != null ? ' data-slot="' + opts.slot + '"' : "") + ' data-p="' + people + '">' + IC.play + "C'est parti, mode cuisine</button>" +
     '<a class="iconb press" style="width:52px;height:52px;background:var(--ink);color:var(--bg)" href="' + videoURL(r.n) + '" target="_blank" rel="noopener" aria-label="Voir des vidéos">' + IC.video + "</a></div>";
   openSheet(h, {state:stt, label:r.n, cls:"dark-grab"});
   if (PH[id] && PH[id].src && !r.photo) loadCredit(id);
+}
+
+/* ── Mettre une recette dans la semaine : choix du repas à remplacer ── */
+function openToWeek(id){
+  const r = RBYID[id], w = S.week; if (!r || !w) return;
+  const ok = w.slots.map((s, i) => ({...s, i})).filter(s => r.m.includes(s.m));
+  const list = ok.length ? ok : w.slots.map((s, i) => ({...s, i}));
+  let h = phead("Mettre dans ma semaine") + '<div class="pbody"><p class="note">Choisis le repas que <b>' + esc(r.n) + "</b> remplace.</p><div class=\"picks\">";
+  for (const s of list){ const cur = RBYID[s.id];
+    h += '<button class="pick" data-act="toweekgo" data-slot="' + s.i + '" data-id="' + esc(id) + '"><span class="wk-d"><b>' + esc(fmtDay(dayDate(w.start, s.d)).slice(0, 3)) + "</b><small>" + dayDate(w.start, s.d).getDate() + '</small></span><span style="min-width:0;display:flex;flex-direction:column;gap:2px"><span class="n">' + MEALS[s.m] + '</span><span class="m">' + esc(cur ? "Remplace " + cur.n : "") + "</span></span></button>"; }
+  h += "</div></div>";
+  openSheet(h, {label:"Mettre dans ma semaine"});
 }
 
 /* ── Changer un plat ── */

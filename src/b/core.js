@@ -232,7 +232,19 @@ function minCostEstimate(people, meals, days){
   STK = saveStk;
   return res.cost;
 }
-function generateWeek(keepIds){
+/* Place les plats choisis par l'utilisateur sur des repas qui leur conviennent, en les étalant sur la semaine */
+function assignWants(slots, wantIds){
+  const locked = slots.map(() => null), perDay = {};
+  for (const id of wantIds || []){
+    const r = RBYID[id]; if (!r) continue;
+    const cand = slots.map((s, i) => i).filter(i => locked[i] == null && r.m.includes(slots[i].m));
+    if (!cand.length) continue;
+    cand.sort((a, b) => (perDay[slots[a].d] || 0) - (perDay[slots[b].d] || 0) || ((slots[a].d * 7) % slots.length) - ((slots[b].d * 7) % slots.length));
+    const i = cand[0]; locked[i] = r.idx; perDay[slots[i].d] = (perDay[slots[i].d] || 0) + 1;
+  }
+  return locked;
+}
+function generateWeek(keepIds, wantIds){
   rebuild();
   const offW = new Set(S.offDays || []), offD = new Set();
   for (let d = 0; d < S.days; d++) if (offW.has(dayDate(todayISO(), d).getDay())) offD.add(d);
@@ -243,11 +255,11 @@ function generateWeek(keepIds){
   for (const s of slots) if (!pools[s.m].length){ toast("Aucune recette ne correspond à tes filtres pour le repas du " + MEALS[s.m].toLowerCase() + "."); return false; }
   const old = S.week;
   if (old && (old.done || old.start < addDaysISO(todayISO(), -4))) pushHistory(old);
-  const locked = keepIds ? slots.map((s,i) => keepIds[i] != null ? keepIds[i] : null) : [];
+  const locked = keepIds ? slots.map((s,i) => keepIds[i] != null ? keepIds[i] : null) : wantIds && wantIds.length ? assignWants(slots, wantIds) : [];
   const res = optimize({slots, pools, budget:S.budget, people:S.people, recent:recentMap(true), recentN:recentCount(), favs:S.favs, locked});
   S.week = {start: todayISO(), days: S.days, slots: slots.map((s,i) => ({d:s.d, m:s.m, id:RX[res.ids[i]].id})), done:false, minCost:null};
   if (res.cost > S.budget + 0.01){
-    const r2 = optimize({slots, pools, budget:S.budget, people:S.people, costOnly:true});
+    const r2 = optimize({slots, pools, budget:S.budget, people:S.people, costOnly:true, locked});
     S.week.minCost = Math.min(res.cost, r2.cost);
     if (r2.cost < res.cost - 0.5) S.week.slots = slots.map((s,i) => ({d:s.d, m:s.m, id:RX[r2.ids[i]].id}));
   }

@@ -52,7 +52,16 @@ const A = {
     '<button class="btn block danger" data-act="delweek-go">' + IC.trash + 'Supprimer la semaine</button><button class="btn block" data-act="close">Annuler</button>'),
   "delweek-go": () => { closeSheet(); S.week = null; S.checked = {}; S.batchDone = {}; S.weekCleared = true; save(); UI.lastTotal = null; UI.enter = true; UI.tab = "today"; render(); SC().scrollTop = 0; toast("Semaine supprimée", IC.trash); buzz([8, 40, 8]); },
   wzback: () => { if (WZ.step) { WZ.step--; wizRender(); } else closeFull(); },
-  wznext: () => { const c = wizCounts(); if (WZ.step === 1 && !(c.nm && c.nd)) return; WZ.step = Math.min(2, WZ.step + 1); buzz(5); wizRender(); },
+  wznext: () => { const c = wizCounts(); if (WZ.step === 1 && !(c.nm && c.nd)) return; if (WZ.step === 1){ const pool = new Set(wizPool().map(r => r.id)); WZ.d.want = WZ.d.want.filter(id => pool.has(id)); } WZ.step = Math.min(3, WZ.step + 1); buzz(5); wizRender(); },
+  wzwant: el => { const id = el.dataset.id, w = WZ.d.want, i = w.indexOf(id);
+    if (i >= 0) w.splice(i, 1); else { if (w.length >= wizCounts().meals){ toast("Tu as déjà un plat pour chaque repas"); return; } w.push(id); }
+    buzz(5); wizWantRefresh(); },
+  wzf: el => { WZ.f = el.dataset.k; WZ.q = ""; const q = $("#wzq"); if (q) q.value = ""; $$(".wz-f .chip").forEach(b => b.setAttribute("aria-pressed", b === el)); wizWantRefresh(); },
+  wzreroll: () => { WZ.seed++; buzz(5); wizWantRefresh(); },
+  toweek: el => openToWeek(el.dataset.id),
+  toweekgo: el => { const slot = +el.dataset.slot, r = RBYID[el.dataset.id]; if (!r || !S.week) return; const s = S.week.slots[slot];
+    s.id = r.id; S.week.minCost = null; delete S.skipped[slotKey(s)]; save(); closeSheet(); keepY(render); buzz(10);
+    toast(r.n + " : " + fmtDay(dayDate(S.week.start, s.d)) + " " + MEALS[s.m].toLowerCase()); },
   wzpeople: el => { WZ.d.people = +el.dataset.k; buzz(5); el.parentNode.querySelectorAll("button").forEach(b => b.setAttribute("aria-checked", b === el)); },
   wzmeal: el => { const k = el.dataset.k; WZ.d.meals[k] = !WZ.d.meals[k]; buzz(5); wizRender(); },
   wzday: el => { const x = WZ.d.days[+el.dataset.k]; x.on = !x.on; buzz(5); wizRender(); },
@@ -322,6 +331,7 @@ document.addEventListener("input", e => {
     if (!UI.swapQ.trim()){ refreshSheet(() => openBatchSwap(id)); const n = $("#bsq"); if (n) n.focus(); return; }
     $("#swaplist").innerHTML = batchSwapList(id, [], batchSwapScored(id), normW(UI.swapQ.trim())); hydrate();
   }
+  else if (k === "wzq"){ WZ.q = el.value; clearTimeout(UI.wzt); UI.wzt = setTimeout(() => { const b = $("#wzlist"); if (b){ b.innerHTML = wizListHTML(); hydrate(); } }, 120); }
   else if (k === "tkq"){ const l = $("#tkpl"); if (l) l.innerHTML = tkPickList(el.value.trim()); }
   else if (k === "sname"){ S.name = el.value.trim().slice(0, 30); save(); }
   else if (k === "stime"){ if (/^\d{2}:\d{2}$/.test(el.value)){ S.times[el.dataset.k] = el.value; save(); } }
