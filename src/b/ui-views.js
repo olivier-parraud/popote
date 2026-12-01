@@ -177,6 +177,11 @@ function viewWeek(){
     (over ? '<span class="tag warn">Dépasse de ' + eur(total - S.budget) + "</span>" : '<span class="tag green">Reste ' + eur(S.budget - total) + "</span>") + '</div><div class="bar' + (over ? " over" : "") + '"><i style="width:' + Math.min(100, total/S.budget*100).toFixed(1) + '%"></i></div>' +
     (over && w.minCost ? '<p class="note">Avec ces filtres, la semaine la moins chère coûte environ ' + eur(w.minCost) + ". Change un plat ou augmente ton budget dans les réglages.</p>" : "") + "</div>";
   if (w.batch) h += batchTop(3);
+  else if (w.pick){
+    const nIn = w.slots.filter(s => s.inList).length, nAll = w.slots.length;
+    h += '<div class="listbar st"' + st(3) + '><span class="ic">' + IC.list + '</span><span class="tx"><b>' + (nIn ? nIn + " plat" + (nIn > 1 ? "s" : "") + " sur " + nAll + " dans tes courses" : "Ta liste de courses est vide") + "</b><small>" +
+      (nIn ? "Ajoute ou retire chaque plat ci-dessous." : "Ajoute les plats que tu veux acheter, un par un ou tous d'un coup.") + '</small></span><button class="btn sm ' + (nIn < nAll ? "primary" : "") + ' press" data-act="listall" data-k="' + (nIn < nAll ? 1 : 0) + '">' + (nIn < nAll ? "Tout ajouter" : "Tout retirer") + "</button></div>";
+  }
   h += '<div class="weekgrid">';
   let k = w.batch ? 6 : 3;
   const ti = todayIndex();
@@ -191,7 +196,8 @@ function viewWeek(){
       const kk = MEALS[s.m] + " · " + (past ? (skipped ? "pas mangé" : "mangé") : timeLabel(r.t));
       h += '<div class="meal' + (past ? " past" : "") + '" data-pop="' + s.i + '" role="button" tabindex="0" data-act="open" data-id="' + esc(r.id) + '" data-slot="' + s.i + '">' + photo(r, "thumb") +
         '<span style="min-width:0;display:flex;flex-direction:column;gap:2px"><span class="k">' + kk + '</span><span class="n">' + esc(r.n) + '</span></span><span class="side"><span class="p">' + eur(r.cost*S.people) + "</span>" +
-        (w.batch && s.m !== "P" ? "" : '<button class="swapb" data-act="swap" data-slot="' + s.i + '" aria-label="Changer ' + esc(r.n) + '">' + IC.swap + "</button>") + "</span></div>";
+        (w.batch && s.m !== "P" ? "" : '<button class="swapb" data-act="swap" data-slot="' + s.i + '" aria-label="Changer ' + esc(r.n) + '">' + IC.swap + "</button>") + "</span>" +
+        (w.pick && !w.batch ? '<button class="addl press" data-act="slotlist" data-slot="' + s.i + '" aria-pressed="' + !!s.inList + '">' + (s.inList ? IC.check + "Dans les courses" : IC.plus + "Ajouter aux courses") + "</button>" : "") + "</div>";
     }
     h += "</div></section>";
   }
@@ -220,8 +226,14 @@ function batchTop(i){
 }
 
 /* ═════════ Courses ═════════ */
+function inList(s){ return !S.week || !S.week.pick || S.week.batch || !!s.inList; }
+function listEmpty(){
+  if (S.week && S.week.pick && !S.week.batch && !S.week.slots.some(s => s.inList))
+    return '<div class="empty">' + mascot("art") + '<p><b>Ta liste de courses est vide.</b><br>Ajoute les plats que tu veux acheter depuis ta semaine.</p><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button class="btn primary" data-act="listall" data-k="1">' + IC.plus + 'Tout ajouter</button><button class="btn" data-act="tab" data-tab="week">Voir ma semaine</button></div></div>';
+  return '<div class="empty">' + mascot("art") + "<p>Tout est déjà au placard pour cette semaine.</p></div>";
+}
 function listData(){
-  const recipes = weekIdx().filter(i => i >= 0).map(i => RX[i]);
+  const recipes = S.week ? S.week.slots.filter(inList).map(s => RBYID[s.id]).filter(Boolean) : [];
   const all = buildList(recipes, S.people, true), rm = (S.week && S.week.removed) || {};
   const items = all.filter(it => it.staple || !rm[it.k]);
   return {recipes, items, all, removed:all.filter(it => !it.staple && rm[it.k]), toBuy:items.filter(it => !it.staple && it.buy > 1e-9), covered:items.filter(it => !it.staple && it.buy <= 1e-9), staples:items.filter(it => it.staple), total:items.reduce((s,it) => s + (it.counted ? it.cost : 0), 0)};
@@ -253,7 +265,7 @@ function viewList(){
       h += '<section class="aisle t-' + a + ' st"' + st(k++) + '><div class="ah"><span class="h3">' + RAYONS[a].n + '</span><span class="tnum" style="margin-left:auto">' + eur(list.reduce((s,it) => s + it.cost, 0)) + '</span><button class="rmb press" data-act="lremoveaisle" data-a="' + a + '" aria-label="Retirer tout le rayon ' + esc(RAYONS[a].n) + '">' + IC.close + '</button></div><div class="items">' + list.map(itemHTML).join("") + "</div></section>";
     }
     h += "</div>";
-    if (!toBuy.length) h += '<div class="empty">' + mascot("art") + "<p>Tout est déjà au placard pour cette semaine.</p></div>";
+    if (!toBuy.length) h += listEmpty();
   } else if (UI.listMode === "dish"){
     const seen = new Set();
     h += '<div class="aisles">';
@@ -276,6 +288,7 @@ function viewList(){
     h += "</div></div></section>";
   }
 
+  if (!toBuy.length && !S.week.done && UI.listMode !== "pantry") return h;
   h += '<div class="st" style="display:flex;flex-direction:column;gap:10px;margin-top:4px"' + st(k++) + ">" +
     (S.week.done ? '<div class="hint" style="background:var(--green-tint);color:var(--green-ink)">' + IC.check + '<span>Courses faites. Le reste des paquets est rangé dans ton placard pour la semaine prochaine.</span></div><button class="btn" data-act="undodone">Annuler « Courses faites »</button>'
                  : '<button class="btn primary block" data-act="done">' + IC.check + "Courses faites</button>") +
@@ -344,7 +357,7 @@ function viewListDesk(){
     if (!mine.length) continue;
     cols.push('<section class="aisle dl-col"><div class="ah"><span class="dl-t"><span class="h3">' + esc(r.n) + '</span><span class="dl-s">' + mine.length + " article" + (mine.length > 1 ? "s" : "") + (n > 1 ? " · " + n + " repas" : "") + '</span></span></div><div class="items" tabindex="0" aria-label="' + esc(r.n) + '">' + mine.map(itemHTML).join("") + "</div></section>");
   }
-  if (!cols.length) return h + '<div class="empty st"' + st(3) + ">" + mascot("art") + "<p>Tout est déjà au placard pour cette semaine.</p></div>";
+  if (!cols.length) return h + '<div class="st"' + st(3) + ">" + listEmpty() + "</div>";
   return h + '<div class="dl-cols st"' + st(3) + ">" + cols.join("") + "</div>";
 }
 

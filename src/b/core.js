@@ -257,7 +257,7 @@ function generateWeek(keepIds, wantIds){
   if (old && (old.done || old.start < addDaysISO(todayISO(), -4))) pushHistory(old);
   const locked = keepIds ? slots.map((s,i) => keepIds[i] != null ? keepIds[i] : null) : wantIds && wantIds.length ? assignWants(slots, wantIds) : [];
   const res = optimize({slots, pools, budget:S.budget, people:S.people, recent:recentMap(true), recentN:recentCount(), favs:S.favs, locked});
-  S.week = {start: todayISO(), days: S.days, slots: slots.map((s,i) => ({d:s.d, m:s.m, id:RX[res.ids[i]].id})), done:false, minCost:null};
+  S.week = {start: todayISO(), days: S.days, slots: slots.map((s,i) => ({d:s.d, m:s.m, id:RX[res.ids[i]].id})), done:false, minCost:null, pick:true};
   if (res.cost > S.budget + 0.01){
     const r2 = optimize({slots, pools, budget:S.budget, people:S.people, costOnly:true, locked});
     S.week.minCost = Math.min(res.cost, r2.cost);

@@ -265,6 +265,12 @@ html[data-theme="dark"] .tabbar{border:1px solid #3A3934}
 .meal .k{font-size:12.5px;font-weight:600;color:var(--muted)}
 .meal .n{font-weight:600;line-height:1.25}
 .meal .side{display:flex;align-items:center;gap:8px}
+.meal .addl{grid-column:2 / -1;justify-self:start;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;margin:-2px 0 2px;border-radius:999px;font-size:13px;font-weight:700;background:var(--surface);color:var(--ink2);transition:background-color .2s,color .2s,transform .18s var(--ease)}
+.meal .addl svg{width:15px;height:15px}
+.meal .addl[aria-pressed="true"]{background:var(--green-tint);color:var(--green-ink)}
+.listbar{display:flex;align-items:center;gap:12px;padding:12px 12px 12px 14px;border-radius:20px;background:var(--surface)}
+.listbar .ic{width:38px;height:38px;border-radius:12px;background:var(--card);display:grid;place-items:center;flex:none}
+.listbar .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px} .listbar .tx small{font-size:12.5px;color:var(--muted)}
 .meal .p{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
 .meal.past{opacity:.55}
 .meal.pop{animation:mealIn .6s var(--spring-soft)}
