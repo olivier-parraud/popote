@@ -22,6 +22,7 @@ function renderOB(first){
   if (OB.step === 1){
     h += '<div style="display:flex;flex-direction:column;gap:6px"><h1 class="h1" style="font-size:28px">Où fais-tu tes courses ?</h1><p class="note" style="margin:0;font-size:15px">Pour estimer les prix au plus juste. Tu pourras changer plus tard.</p></div>';
     h += '<div class="stores" role="group" aria-label="Magasins">' + STORES.map(s => '<button class="storeb" data-act="obstore" data-k="' + s.id + '" aria-pressed="' + (S.store === s.id && OB.picked ? "true" : "false") + '">' + storeLogo(s, "") + '<span class="nm">' + esc(s.n) + "</span></button>").join("") + "</div>";
+    h += '<button class="linkb" data-act="syncjoin">' + IC.link + "J'ai déjà Biscuit sur un autre appareil</button>";
   } else if (OB.step === 2){
     h += '<div style="display:flex;flex-direction:column;gap:6px"><h1 class="h1" style="font-size:28px">Ta semaine</h1><p class="note" style="margin:0;font-size:15px">Ton budget courses et les repas à prévoir.</p></div>';
     h += '<div class="bigbudget"><button class="iconb" data-act="obbudget" data-d="-5" aria-label="Moins 5 euros">' + IC.minus + '</button><label class="sr" for="obb">Budget par semaine en euros</label><span class="v"><input id="obb" class="input" type="number" min="5" inputmode="numeric" value="' + S.budget + '" data-in="obb" style="width:3.2ch;height:auto;padding:0;border:0;background:none;font:inherit;text-align:center;letter-spacing:inherit">€</span><button class="iconb green" data-act="obbudget" data-d="5" aria-label="Plus 5 euros">' + IC.plus + "</button></div>";

@@ -47,6 +47,7 @@ if (!S.cuisV2){ for (const k of NEW_CUISINES) if (!S.cuisines.includes(k)) S.cui
 function save(){
   const s = JSON.stringify(S); memCopy = s;
   try { localStorage.setItem(KEY, s); } catch(e) {}
+  if (typeof syncDirty === "function") syncDirty();
 }
 
 /* ════════════ Ingrédients & recettes ════════════ */

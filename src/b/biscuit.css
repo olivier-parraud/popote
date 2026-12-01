@@ -374,6 +374,7 @@ html[data-theme="dark"] .total{background:var(--surface2)}
 
 /* ── Feuilles ── */
 #sheet{position:fixed;inset:0;z-index:60}
+body:has(#onboard:not([hidden])) #sheet{z-index:85}
 #sheet .scrim{position:absolute;inset:0;background:var(--scrim);opacity:0}
 .panel{position:absolute;left:0;right:0;bottom:0;top:calc(var(--safe-t) + 44px);background:var(--bg);border-radius:30px 30px 0 0;display:flex;flex-direction:column;overflow:hidden;will-change:transform;box-shadow:0 -10px 40px rgba(0,0,0,.18)}
 .panel.fit{top:auto;max-height:calc(100% - var(--safe-t) - 44px)}
@@ -859,3 +860,10 @@ body.has-full #sheet{z-index:76}
 .gart .g-fold{transform-origin:50% 100%;animation:gFold 2s var(--ease) infinite}
 @keyframes gFold{0%,100%{transform:none}50%{transform:scaleY(-1)}}
 .gart .g-pour{stroke-dasharray:6 5;animation:gStream .5s linear infinite}
+
+/* Synchro */
+.qrbox{width:min(240px,70vw);aspect-ratio:1;border-radius:20px;overflow:hidden;background:#fff;box-shadow:0 0 0 1px var(--line2);margin:4px auto 0}
+.qrbox .qr{display:block;width:100%;height:100%}
+.synccode{display:block;font:600 13px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;word-break:break-all;user-select:all;-webkit-user-select:all;padding:10px 12px;border-radius:12px;background:var(--surface2);color:var(--ink)}
+.syncsteps{margin:4px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:16px;line-height:1.5}
+.syncsteps li{padding-left:4px} .syncsteps .btn{margin-top:10px;text-decoration:none}

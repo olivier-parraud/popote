@@ -182,13 +182,14 @@ function openSettings(){
   h += '<section><div class="gh">Affichage</div><div class="group" role="radiogroup" aria-label="Thème">' + [["auto","Comme l'iPhone","Clair le jour, sombre le soir, comme ton téléphone"],["light","Clair",""],["dark","Sombre",""]].map(([k,n,sub]) => '<button class="row link" role="radio" data-act="stheme" data-k="' + k + '" aria-checked="' + (p.theme === k) + '"><span class="grow"><span class="lbl">' + n + "</span>" + (sub ? '<span class="sub2">' + sub + "</span>" : "") + '</span><span class="ok">' + IC.check + "</span></button>").join("") +
     '</div><div class="group" style="margin-top:10px"><div class="row"><span class="grow"><span class="lbl">Moins d\'animations</span><span class="sub2">Suit aussi le réglage de ton téléphone</span></span>' + sw("smotion", "1", p.reduceMotion, "Moins d'animations") + "</div></div></section>";
   const stock = Object.keys(p.stock).filter(k => I[k] && p.stock[k] > 0), priced = Object.keys(p.prices).filter(k => I[k]);
+  h += syncSection();
   h += '<section><div class="gh">Mes données</div><div class="group">' +
     '<button class="row link" data-act="backup"><span class="iconb sm" style="background:var(--green-tint);color:var(--green-text)">' + IC.download + '</span><span class="grow"><span class="lbl">Sauvegarder mes données</span><span class="sub2">Un petit fichier à garder dans Fichiers</span></span>' + IC.chev + "</button>" +
     '<button class="row link" data-act="restore"><span class="iconb sm" style="background:var(--surface2)">' + IC.upload + '</span><span class="grow"><span class="lbl">Restaurer une sauvegarde</span><span class="sub2">Depuis un fichier ou un texte copié</span></span>' + IC.chev + "</button>" +
     '<button class="row link" data-act="pricesheet"><span class="grow"><span class="lbl">Mes prix corrigés</span></span><span class="muted">' + priced.length + "</span>" + IC.chev + "</button>" +
     '<button class="row link" data-act="stocksheet"><span class="grow"><span class="lbl">Mon stock</span><span class="sub2">Le reste des paquets après « Courses faites »</span></span><span class="muted">' + stock.length + "</span>" + IC.chev + "</button>" +
     '<button class="row link" data-act="resetask"><span class="grow"><span class="lbl" style="color:var(--warn-text)">Tout effacer</span></span></button></div>' +
-    '<div class="gf">Tes données restent sur ce téléphone. Sauvegarde-les avant de supprimer l\'appli de ton écran d\'accueil.</div><input type="file" id="restoreFile" accept="application/json,.json,.txt" hidden></section>';
+    (syncOn() ? "" : '<div class="gf">Tes données restent sur ce téléphone. Sauvegarde-les avant de supprimer l\'appli de ton écran d\'accueil.</div>') + '<input type="file" id="restoreFile" accept="application/json,.json,.txt" hidden></section>';
   h += '<p class="note" style="text-align:center;padding-bottom:6px">' + logo() + '<br>Biscuit · ' + RX.length + " recettes · version 2.0</p></div>";
   openSheet(h, {state:{kind:"settings"}, label:"Réglages", onClose:() => { if (UI.dirty && S.week){ UI.dirty = false; toast("Tes réglages serviront pour ta prochaine semaine", IC.sparkle); } keepY(render); }});
 }

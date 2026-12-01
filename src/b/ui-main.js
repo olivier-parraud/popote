@@ -245,13 +245,14 @@ const A = {
   pricesheet: () => openPriceList(),
   stocksheet: () => openStockList(),
   stockdel: el => { delete S.stock[el.dataset.k]; delete S.fresh[el.dataset.k]; save(); refreshPrices(); refreshSheet(openStockList); keepY(render); },
+  ...SYNC_ACTS,
   backup: () => backupData(),
   restore: () => openRestore(),
   restorefile: () => { const f = $("#sheet #restoreFile"); if (f) f.click(); },
   restoretext: () => { const t = ($("#imp") || {}).value || ""; if (!t.trim()){ toast("Colle d'abord ta sauvegarde", IC.close); return; } restoreFrom(t); },
-  resetask: () => openConfirm("Tout effacer ?", "Ta semaine, tes recettes, tes prix et ton placard seront supprimés de ce téléphone. Pense à sauvegarder avant.",
+  resetask: () => openConfirm("Tout effacer ?", "Ta semaine, tes recettes, tes prix et ton placard seront supprimés de ce téléphone. Pense à sauvegarder avant." + (syncOn() ? " La synchro s'arrête sur cet appareil : tes autres appareils gardent leurs données." : ""),
     '<button class="btn block" data-act="resetgo" style="background:var(--warn);color:#fff">' + IC.trash + 'Oui, tout effacer</button><button class="btn block" data-act="settings">Annuler</button>'),
-  resetgo: () => { S = DEFAULT(); S.launches = 1; save(); rebuild(); applyTheme(); closeSheet(); UI.tab = "today"; render(); showOnboarding(); },
+  resetgo: () => { stopSync(); S = DEFAULT(); S.launches = 1; save(); rebuild(); applyTheme(); closeSheet(); UI.tab = "today"; render(); showOnboarding(); },
 
   /* Ma recette */
   newrecipe: () => openRecipeForm(null),
@@ -366,9 +367,10 @@ function start(){
   if (S.week && !S.week.batch && !S.week.pick){ S.week.pick = true; S.week.slots.forEach(x => x.inList = true); save(); }
   render(); timerLoop();
   showSplash(() => { if (!S.onboarded) showOnboarding(); });
+  syncBoot();
 }
 start();
-window.__biscuit = {get S(){ return S; }, generateWeek, generateBatchWeek, weekTotal, minCostEstimate, buildList, listData, restItems, restLabel, buyLabel, freshRest, doneShopping, openWizard, RX:() => RX, I:() => I, render, go, GX, A, openCook, openRecipe, openStore, openTicket, ticketFromText};
+window.__biscuit = {get S(){ return S; }, get SY(){ return SY; }, SYN:() => SYN, syncNow, generateWeek, generateBatchWeek, weekTotal, minCostEstimate, buildList, listData, restItems, restLabel, buyLabel, freshRest, doneShopping, openWizard, RX:() => RX, I:() => I, render, go, GX, A, openCook, openRecipe, openStore, openTicket, ticketFromText};
 DESK.addEventListener("change", () => { if (UI.tab === "list") keepY(render); });
 document.addEventListener("wheel", e => {
   const cols = e.target.closest && e.target.closest(".dl-cols"); if (!cols || e.target.closest(".dl-col .items")) return;
