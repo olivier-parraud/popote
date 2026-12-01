@@ -286,6 +286,12 @@ html[data-theme="dark"] .tabbar{border:1px solid #3A3934}
 .meal .k{font-size:12.5px;font-weight:600;color:var(--muted)}
 .meal .n{font-weight:600;line-height:1.25}
 .meal .side{display:flex;align-items:center;gap:8px}
+.meal .addl{grid-column:2 / -1;justify-self:start;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;margin:-2px 0 2px;border-radius:999px;font-size:13px;font-weight:700;background:var(--surface);color:var(--ink2);transition:background-color .2s,color .2s,transform .18s var(--ease)}
+.meal .addl svg{width:15px;height:15px}
+.meal .addl[aria-pressed="true"]{background:var(--green-tint);color:var(--green-ink)}
+.listbar{display:flex;align-items:center;gap:12px;padding:12px 12px 12px 14px;border-radius:20px;background:var(--surface)}
+.listbar .ic{width:38px;height:38px;border-radius:12px;background:var(--card);display:grid;place-items:center;flex:none}
+.listbar .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px} .listbar .tx small{font-size:12.5px;color:var(--muted)}
 .meal .p{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
 .meal.past{opacity:.55}
 .meal.pop{animation:mealIn .6s var(--spring-soft)}
@@ -5757,7 +5763,7 @@ function generateWeek(keepIds, wantIds){
   if (old && (old.done || old.start < addDaysISO(todayISO(), -4))) pushHistory(old);
   const locked = keepIds ? slots.map((s,i) => keepIds[i] != null ? keepIds[i] : null) : wantIds && wantIds.length ? assignWants(slots, wantIds) : [];
   const res = optimize({slots, pools, budget:S.budget, people:S.people, recent:recentMap(true), recentN:recentCount(), favs:S.favs, locked});
-  S.week = {start: todayISO(), days: S.days, slots: slots.map((s,i) => ({d:s.d, m:s.m, id:RX[res.ids[i]].id})), done:false, minCost:null};
+  S.week = {start: todayISO(), days: S.days, slots: slots.map((s,i) => ({d:s.d, m:s.m, id:RX[res.ids[i]].id})), done:false, minCost:null, pick:true};
   if (res.cost > S.budget + 0.01){
     const r2 = optimize({slots, pools, budget:S.budget, people:S.people, costOnly:true, locked});
     S.week.minCost = Math.min(res.cost, r2.cost);
@@ -7318,6 +7324,11 @@ function viewWeek(){
     (over ? '<span class="tag warn">Dépasse de ' + eur(total - S.budget) + "</span>" : '<span class="tag green">Reste ' + eur(S.budget - total) + "</span>") + '</div><div class="bar' + (over ? " over" : "") + '"><i style="width:' + Math.min(100, total/S.budget*100).toFixed(1) + '%"></i></div>' +
     (over && w.minCost ? '<p class="note">Avec ces filtres, la semaine la moins chère coûte environ ' + eur(w.minCost) + ". Change un plat ou augmente ton budget dans les réglages.</p>" : "") + "</div>";
   if (w.batch) h += batchTop(3);
+  else if (w.pick){
+    const nIn = w.slots.filter(s => s.inList).length, nAll = w.slots.length;
+    h += '<div class="listbar st"' + st(3) + '><span class="ic">' + IC.list + '</span><span class="tx"><b>' + (nIn ? nIn + " plat" + (nIn > 1 ? "s" : "") + " sur " + nAll + " dans tes courses" : "Ta liste de courses est vide") + "</b><small>" +
+      (nIn ? "Ajoute ou retire chaque plat ci-dessous." : "Ajoute les plats que tu veux acheter, un par un ou tous d'un coup.") + '</small></span><button class="btn sm ' + (nIn < nAll ? "primary" : "") + ' press" data-act="listall" data-k="' + (nIn < nAll ? 1 : 0) + '">' + (nIn < nAll ? "Tout ajouter" : "Tout retirer") + "</button></div>";
+  }
   h += '<div class="weekgrid">';
   let k = w.batch ? 6 : 3;
   const ti = todayIndex();
@@ -7332,7 +7343,8 @@ function viewWeek(){
       const kk = MEALS[s.m] + " · " + (past ? (skipped ? "pas mangé" : "mangé") : timeLabel(r.t));
       h += '<div class="meal' + (past ? " past" : "") + '" data-pop="' + s.i + '" role="button" tabindex="0" data-act="open" data-id="' + esc(r.id) + '" data-slot="' + s.i + '">' + photo(r, "thumb") +
         '<span style="min-width:0;display:flex;flex-direction:column;gap:2px"><span class="k">' + kk + '</span><span class="n">' + esc(r.n) + '</span></span><span class="side"><span class="p">' + eur(r.cost*S.people) + "</span>" +
-        (w.batch && s.m !== "P" ? "" : '<button class="swapb" data-act="swap" data-slot="' + s.i + '" aria-label="Changer ' + esc(r.n) + '">' + IC.swap + "</button>") + "</span></div>";
+        (w.batch && s.m !== "P" ? "" : '<button class="swapb" data-act="swap" data-slot="' + s.i + '" aria-label="Changer ' + esc(r.n) + '">' + IC.swap + "</button>") + "</span>" +
+        (w.pick && !w.batch ? '<button class="addl press" data-act="slotlist" data-slot="' + s.i + '" aria-pressed="' + !!s.inList + '">' + (s.inList ? IC.check + "Dans les courses" : IC.plus + "Ajouter aux courses") + "</button>" : "") + "</div>";
     }
     h += "</div></section>";
   }
@@ -7361,8 +7373,14 @@ function batchTop(i){
 }
 
 /* ═════════ Courses ═════════ */
+function inList(s){ return !S.week || !S.week.pick || S.week.batch || !!s.inList; }
+function listEmpty(){
+  if (S.week && S.week.pick && !S.week.batch && !S.week.slots.some(s => s.inList))
+    return '<div class="empty">' + mascot("art") + '<p><b>Ta liste de courses est vide.</b><br>Ajoute les plats que tu veux acheter depuis ta semaine.</p><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button class="btn primary" data-act="listall" data-k="1">' + IC.plus + 'Tout ajouter</button><button class="btn" data-act="tab" data-tab="week">Voir ma semaine</button></div></div>';
+  return '<div class="empty">' + mascot("art") + "<p>Tout est déjà au placard pour cette semaine.</p></div>";
+}
 function listData(){
-  const recipes = weekIdx().filter(i => i >= 0).map(i => RX[i]);
+  const recipes = S.week ? S.week.slots.filter(inList).map(s => RBYID[s.id]).filter(Boolean) : [];
   const all = buildList(recipes, S.people, true), rm = (S.week && S.week.removed) || {};
   const items = all.filter(it => it.staple || !rm[it.k]);
   return {recipes, items, all, removed:all.filter(it => !it.staple && rm[it.k]), toBuy:items.filter(it => !it.staple && it.buy > 1e-9), covered:items.filter(it => !it.staple && it.buy <= 1e-9), staples:items.filter(it => it.staple), total:items.reduce((s,it) => s + (it.counted ? it.cost : 0), 0)};
@@ -7394,7 +7412,7 @@ function viewList(){
       h += '<section class="aisle t-' + a + ' st"' + st(k++) + '><div class="ah"><span class="h3">' + RAYONS[a].n + '</span><span class="tnum" style="margin-left:auto">' + eur(list.reduce((s,it) => s + it.cost, 0)) + '</span><button class="rmb press" data-act="lremoveaisle" data-a="' + a + '" aria-label="Retirer tout le rayon ' + esc(RAYONS[a].n) + '">' + IC.close + '</button></div><div class="items">' + list.map(itemHTML).join("") + "</div></section>";
     }
     h += "</div>";
-    if (!toBuy.length) h += '<div class="empty">' + mascot("art") + "<p>Tout est déjà au placard pour cette semaine.</p></div>";
+    if (!toBuy.length) h += listEmpty();
   } else if (UI.listMode === "dish"){
     const seen = new Set();
     h += '<div class="aisles">';
@@ -7417,6 +7435,7 @@ function viewList(){
     h += "</div></div></section>";
   }
 
+  if (!toBuy.length && !S.week.done && UI.listMode !== "pantry") return h;
   h += '<div class="st" style="display:flex;flex-direction:column;gap:10px;margin-top:4px"' + st(k++) + ">" +
     (S.week.done ? '<div class="hint" style="background:var(--green-tint);color:var(--green-ink)">' + IC.check + '<span>Courses faites. Le reste des paquets est rangé dans ton placard pour la semaine prochaine.</span></div><button class="btn" data-act="undodone">Annuler « Courses faites »</button>'
                  : '<button class="btn primary block" data-act="done">' + IC.check + "Courses faites</button>") +
@@ -7485,7 +7504,7 @@ function viewListDesk(){
     if (!mine.length) continue;
     cols.push('<section class="aisle dl-col"><div class="ah"><span class="dl-t"><span class="h3">' + esc(r.n) + '</span><span class="dl-s">' + mine.length + " article" + (mine.length > 1 ? "s" : "") + (n > 1 ? " · " + n + " repas" : "") + '</span></span></div><div class="items" tabindex="0" aria-label="' + esc(r.n) + '">' + mine.map(itemHTML).join("") + "</div></section>");
   }
-  if (!cols.length) return h + '<div class="empty st"' + st(3) + ">" + mascot("art") + "<p>Tout est déjà au placard pour cette semaine.</p></div>";
+  if (!cols.length) return h + '<div class="st"' + st(3) + ">" + listEmpty() + "</div>";
   return h + '<div class="dl-cols st"' + st(3) + ">" + cols.join("") + "</div>";
 }
 
@@ -8585,6 +8604,9 @@ const A = {
   wzf: el => { WZ.f = el.dataset.k; WZ.q = ""; const q = $("#wzq"); if (q) q.value = ""; $$(".wz-f .chip").forEach(b => b.setAttribute("aria-pressed", b === el)); wizWantRefresh(); },
   wzreroll: () => { WZ.seed++; buzz(5); wizWantRefresh(); },
   toweek: el => openToWeek(el.dataset.id),
+  slotlist: el => { const s = S.week && S.week.slots[+el.dataset.slot]; if (!s) return; s.inList = !s.inList; save(); buzz(s.inList ? [6, 30, 6] : 6);
+    const r = RBYID[s.id]; UI.lastTotal = null; keepY(render); toast(s.inList ? (r ? r.n : "Plat") + " ajouté aux courses" : "Retiré des courses", s.inList ? IC.list : IC.close); },
+  listall: el => { if (!S.week) return; const on = el.dataset.k === "1"; S.week.slots.forEach(s => s.inList = on); save(); buzz(8); UI.lastTotal = null; keepY(render); toast(on ? "Toute la semaine est dans tes courses" : "Liste de courses vidée", on ? IC.list : IC.close); },
   toweekgo: el => { const slot = +el.dataset.slot, r = RBYID[el.dataset.id]; if (!r || !S.week) return; const s = S.week.slots[slot];
     s.id = r.id; S.week.minCost = null; delete S.skipped[slotKey(s)]; save(); closeSheet(); keepY(render); buzz(10);
     toast(r.n + " : " + fmtDay(dayDate(S.week.start, s.d)) + " " + MEALS[s.m].toLowerCase()); },
