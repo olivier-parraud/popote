@@ -8906,6 +8906,7 @@ function start(){
   rebuild(); shell(); applyTheme();
   S.launches = (S.launches || 0) + 1; save();
   if (S.onboarded && !S.week && !S.weekCleared) generateWeek();
+  if (S.week && !S.week.batch && !S.week.pick){ S.week.pick = true; S.week.slots.forEach(x => x.inList = true); save(); }
   render(); timerLoop();
   showSplash(() => { if (!S.onboarded) showOnboarding(); });
 }
