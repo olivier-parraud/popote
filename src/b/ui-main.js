@@ -59,6 +59,8 @@ const A = {
   wzf: el => { WZ.f = el.dataset.k; WZ.q = ""; const q = $("#wzq"); if (q) q.value = ""; $$(".wz-f .chip").forEach(b => b.setAttribute("aria-pressed", b === el)); wizWantRefresh(); },
   wzreroll: () => { WZ.seed++; buzz(5); wizWantRefresh(); },
   toweek: el => openToWeek(el.dataset.id),
+  rebuy: el => { const k = el.dataset.k, g = I[k]; S.stock[k] = 0; delete S.stock[k]; save(); buzz(8); UI.lastTotal = null; keepY(render); toast((g ? g.n : "Article") + " ajouté à ta liste", IC.list); },
+  rebuyall: () => { const c = listData().covered; c.forEach(it => delete S.stock[it.k]); save(); buzz([8, 30, 8]); UI.lastTotal = null; keepY(render); toast(c.length + " ingrédient" + (c.length > 1 ? "s ajoutés" : " ajouté") + " à ta liste", IC.list); },
   slotlist: el => { const s = S.week && S.week.slots[+el.dataset.slot]; if (!s) return; s.inList = !s.inList; save(); buzz(s.inList ? [6, 30, 6] : 6);
     const r = RBYID[s.id]; UI.lastTotal = null; keepY(render); toast(s.inList ? (r ? r.n : "Plat") + " ajouté aux courses" : "Retiré des courses", s.inList ? IC.list : IC.close); },
   listall: el => { if (!S.week) return; const on = el.dataset.k === "1"; S.week.slots.forEach(s => s.inList = on); save(); buzz(8); UI.lastTotal = null; keepY(render); toast(on ? "Toute la semaine est dans tes courses" : "Liste de courses vidée", on ? IC.list : IC.close); },

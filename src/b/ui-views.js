@@ -227,9 +227,16 @@ function batchTop(i){
 
 /* ═════════ Courses ═════════ */
 function inList(s){ return !S.week || !S.week.pick || S.week.batch || !!s.inList; }
+/* Ingrédients des plats ajoutés que le placard couvre déjà : visibles, et rachetables d'un geste */
+function coveredHTML(covered, stl){
+  return '<section class="aisle covered st"' + (stl || "") + '><div class="ah"><span class="dl-t"><span class="h3">Déjà dans ton placard</span><span class="dl-s">Pas comptés dans le total. Il te manque quelque chose ? Touche « À acheter ».</span></span>' +
+    '<button class="btn sm press" data-act="rebuyall">Tout acheter</button></div><div class="items">' +
+    covered.map(it => '<div class="item cov"><span class="dot" aria-hidden="true"></span><span style="min-width:0;display:flex;flex-direction:column;gap:1px"><span class="nm">' + esc(it.g.n) + '</span><span class="q">' + qtyLabel(it.k, it.need) + ' pris dans ton placard</span></span><button class="btn sm tint press" data-act="rebuy" data-k="' + it.k + '">À acheter</button></div>').join("") + "</div></section>";
+}
 function listEmpty(){
   if (S.week && S.week.pick && !S.week.batch && !S.week.slots.some(s => s.inList))
     return '<div class="empty">' + mascot("art") + '<p><b>Ta liste de courses est vide.</b><br>Ajoute les plats que tu veux acheter depuis ta semaine.</p><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button class="btn primary" data-act="listall" data-k="1">' + IC.plus + 'Tout ajouter</button><button class="btn" data-act="tab" data-tab="week">Voir ma semaine</button></div></div>';
+  if (S.week && listData().covered.length) return '<div class="empty">' + mascot("art") + '<p><b>Rien à acheter : tout est déjà dans ton placard.</b><br>Ce n\'est pas le cas ? Mets ces ingrédients sur ta liste.</p><button class="btn primary" data-act="rebuyall">' + IC.list + "Tout mettre à acheter</button></div>";
   return '<div class="empty">' + mascot("art") + "<p>Tout est déjà au placard pour cette semaine.</p></div>";
 }
 function listData(){
@@ -266,6 +273,7 @@ function viewList(){
     }
     h += "</div>";
     if (!toBuy.length) h += listEmpty();
+    if (covered.length) h += coveredHTML(covered, st(k++));
   } else if (UI.listMode === "dish"){
     const seen = new Set();
     h += '<div class="aisles">';
@@ -288,6 +296,7 @@ function viewList(){
     h += "</div></div></section>";
   }
 
+  if (UI.listMode === "dish" && covered.length) h += coveredHTML(covered, st(k++));
   if (!toBuy.length && !S.week.done && UI.listMode !== "pantry") return h;
   h += '<div class="st" style="display:flex;flex-direction:column;gap:10px;margin-top:4px"' + st(k++) + ">" +
     (S.week.done ? '<div class="hint" style="background:var(--green-tint);color:var(--green-ink)">' + IC.check + '<span>Courses faites. Le reste des paquets est rangé dans ton placard pour la semaine prochaine.</span></div><button class="btn" data-act="undodone">Annuler « Courses faites »</button>'
@@ -317,7 +326,7 @@ function mapBlock(x, sel){
 }
 function storeMapHTML(toBuy){
   const A = mapAisles(toBuy);
-  if (!A.length) return '<div class="empty st"' + st(3) + ">" + mascot("art") + "<p>Tout est déjà au placard pour cette semaine.</p></div>";
+  if (!A.length){ const cov = listData().covered; return '<div class="st"' + st(3) + ">" + listEmpty() + "</div>" + (cov.length ? '<div class="dl-pantry">' + coveredHTML(cov, st(4)) + "</div>" : ""); }
   if (!A.some(x => x.a === UI.mapA)) UI.mapA = (A.find(x => x.items.some(it => !S.checked[it.k])) || A[0]).a;
   const cur = A.find(x => x.a === UI.mapA), ci = A.indexOf(cur), nx = A[(ci + 1) % A.length];
   let h = '<div class="smap st"' + st(3) + '><div class="map"><span class="mlab">Plan du magasin · clique un rayon</span><div class="mgrid">' + A.map(x => mapBlock(x, x === cur)).join("") + '</div><div class="mfoot"><span>Entrée →</span><span class="cash">Caisses</span></div></div>';
@@ -347,6 +356,7 @@ function viewListDesk(){
     '<div class="kpi"><span class="lab">Dans le chariot · ' + recipes.length + ' repas</span><span class="big"><span id="cartN">' + nDone + '</span> <small>sur ' + toBuy.length + '</small></span><div class="bar"><i id="cartBar" style="width:' + (toBuy.length ? nDone/toBuy.length*100 : 0) + '%"></i></div></div>' +
     '<div class="kpi"><span class="lab">Affichage</span>' + seg("lmode", [["aisle","Par rayon"],["dish","Par plat"],["pantry","Placard"]], UI.listMode, "sm") + "</div></section>";
   if (S.week.done) h += '<div class="hint st" style="background:var(--green-tint);color:var(--green-ink)"' + st(2) + ">" + IC.check + "<span>Courses faites. Le reste des paquets est rangé dans ton placard pour la semaine prochaine.</span></div>";
+  if (covered.length && toBuy.length && UI.listMode !== "pantry") h += '<div class="hint st covhint"' + st(2) + ">" + IC.boxes + "<span>" + covered.length + " ingrédient" + (covered.length > 1 ? "s" : "") + " de tes plats " + (covered.length > 1 ? "sont" : "est") + ' déjà dans ton placard : ' + esc(covered.slice(0, 4).map(it => it.g.n).join(", ")) + (covered.length > 4 ? "…" : "") + '.</span><button class="btn sm press" data-act="rebuyall">Les acheter quand même</button></div>';
   if (UI.listMode === "pantry") return h + '<section class="sec st dl-pantry"' + st(3) + ">" + pantryHTML(staples, covered) + "</section>";
   if (UI.listMode === "aisle") return h + storeMapHTML(toBuy);
   const cols = [];
